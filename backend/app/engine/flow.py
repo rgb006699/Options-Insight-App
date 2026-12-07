@@ -76,3 +76,34 @@ def record_pcr(ticker: str, pcr: dict, max_days: int = 120) -> List[dict]:
     hist = hist[-max_days:]
     db.cache_set(key, hist, "derived")
     return hist
+
+
+def _popular_row(ticker: str, c: dict, spot: float) -> dict:
+    otm = (c["strike"] > spot) if c["type"] == "call" else (c["strike"] < spot)
+    return {"ticker": ticker, "contract_symbol": c["contract_symbol"], "type": c["type"], "strike": c["strike"],
+            "expiration": c["expiration"], "dte": c["dte"], "volume": c["volume"],
+            "open_interest": c["open_interest"], "mark": c["mark"], "premium": round(c["volume"] * c["mark"] * 100),
+            "iv": c["iv"], "otm": otm, "moneyness_pct": round((c["strike"] / spot - 1) * 100, 1)}
+
+
+def call_put_mix(ticker: str, chains: List[dict], spot: float, top: int = 5) -> dict:
+    """Today's call vs put split for one ticker (contracts and premium) plus its most-traded contracts."""
+    calls = [c for ch in chains for c in ch["calls"] if c["volume"] > 0]
+    puts = [c for ch in chains for c in ch["puts"] if c["volume"] > 0]
+    cv, pv = sum(c["volume"] for c in calls), sum(c["volume"] for c in puts)
+    cp = sum(c["volume"] * c["mark"] * 100 for c in calls)
+    pp = sum(c["volume"] * c["mark"] * 100 for c in puts)
+    total = cv + pv
+    pcr = round(pv / cv, 3) if cv else None
+    label = "neutral" if pcr is None else "bearish" if pcr >= 1.0 else "bullish" if pcr <= 0.7 else "neutral"
+    by_vol = lambda xs: sorted(xs, key=lambda c: c["volume"], reverse=True)[:top]
+    return {
+        "ticker": ticker, "spot": spot,
+        "call_volume": cv, "put_volume": pv,
+        "call_pct": round(cv / total * 100, 1) if total else None,
+        "put_pct": round(pv / total * 100, 1) if total else None,
+        "call_premium": round(cp), "put_premium": round(pp),
+        "pcr_volume": pcr, "sentiment": label,
+        "top_calls": [_popular_row(ticker, c, spot) for c in by_vol(calls)],
+        "top_puts": [_popular_row(ticker, c, spot) for c in by_vol(puts)],
+    }

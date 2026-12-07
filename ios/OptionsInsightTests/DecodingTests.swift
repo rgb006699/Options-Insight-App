@@ -26,6 +26,12 @@ final class DecodingTests: XCTestCase {
     func testGex() throws { XCTAssertFalse(try decode(GexResponse.self, "gex").strikes.isEmpty) }
     func testFlow() throws { _ = try decode(FlowResponse.self, "flow") }
     func testUnusual() throws { _ = try decode(UnusualFeedResponse.self, "unusual") }
+    func testCallPut() throws {
+        let r = try decode(CallPutResponse.self, "callput")
+        XCTAssertEqual(r.tickers.count, 10)
+        XCTAssertTrue(r.popularCalls.allSatisfy { $0.type == .call })
+        XCTAssertTrue(r.popularPuts.allSatisfy { $0.type == .put })
+    }
     func testStrategies() throws {
         let s = try decode(StrategiesResponse.self, "strategies")
         XCTAssertFalse(s.strategies.isEmpty)

@@ -32,6 +32,20 @@ def test_overview_chain_gex_flow(client):
     assert f["put_call_history"]
 
 
+def test_call_put_today(client):
+    body = client.get("/api/v1/flow/call-put?top=5").json()
+    t = body["total"]
+    assert len(body["tickers"]) == 10
+    assert t["call_volume"] == sum(r["call_volume"] for r in body["tickers"])
+    assert abs(t["call_pct"] + t["put_pct"] - 100) < 0.2
+    for r in body["tickers"]:
+        assert len(r["top_calls"]) <= 3 and all(c["type"] == "call" for c in r["top_calls"])
+    assert len(body["popular_calls"]) <= 5 and len(body["popular_puts"]) <= 5
+    vols = [c["volume"] for c in body["popular_puts"]]
+    assert vols == sorted(vols, reverse=True)
+    assert all(c["type"] == "put" for c in body["popular_puts"])
+
+
 def test_unusual_feed(client):
     body = client.get("/api/v1/flow/unusual?limit=10").json()
     assert len(body["items"]) <= 10

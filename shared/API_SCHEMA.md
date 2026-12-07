@@ -242,6 +242,41 @@ interface UnusualFeedResponse {
 }
 ```
 
+## GET `/flow/call-put?top=10`
+Today's call vs put mix across the watchlist (volume within the selected expirations; after the close it
+reflects the last session), per ticker, and the most-traded contracts.
+
+```ts
+interface PopularContract {
+  ticker: string; contract_symbol: string; type: OptionType; strike: number;
+  expiration: string; dte: number; volume: number; open_interest: number;
+  mark: number; premium: number;          // volume × mark × 100
+  iv: number; otm: boolean;
+  moneyness_pct: number;                  // (strike / spot − 1) × 100
+}
+interface TickerCallPut {
+  ticker: string; spot: number;
+  call_volume: number; put_volume: number;
+  call_pct: number | null; put_pct: number | null;   // share of contracts, 0–100
+  call_premium: number; put_premium: number;
+  pcr_volume: number | null; sentiment: Direction;
+  top_calls: PopularContract[]; top_puts: PopularContract[];   // up to 3 each, by volume
+  source: DataSource;
+}
+interface CallPutResponse {
+  session_date: string; market_open: boolean;
+  total: {
+    call_volume: number; put_volume: number; call_pct: number | null; put_pct: number | null;
+    call_premium: number; put_premium: number; call_premium_pct: number | null;
+    pcr_volume: number | null; sentiment: Direction; explained: string | null;
+  };
+  tickers: TickerCallPut[];               // sorted by total volume, desc
+  popular_calls: PopularContract[];       // top `top` across the watchlist, by volume
+  popular_puts: PopularContract[];
+  note: string; source: DataSource;
+}
+```
+
 ## GET `/tickers/{ticker}/strategies?expiration=YYYY-MM-DD`
 `expiration` defaults to the best one in 14..45 DTE. Cards are sorted by `score` desc.
 

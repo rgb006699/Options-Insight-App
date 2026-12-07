@@ -47,6 +47,7 @@ final class APIClient {
     func gex(_ t: String) async throws -> GexResponse { try await get("/tickers/\(t)/gex") }
     func flow(_ t: String) async throws -> FlowResponse { try await get("/tickers/\(t)/flow") }
     func unusual(limit: Int = 40) async throws -> UnusualFeedResponse { try await get("/flow/unusual?limit=\(limit)") }
+    func callPut(top: Int = 10) async throws -> CallPutResponse { try await get("/flow/call-put?top=\(top)") }
     func strategies(_ t: String, expiration: String? = nil) async throws -> StrategiesResponse {
         try await get("/tickers/\(t)/strategies" + (expiration.map { "?expiration=\($0)" } ?? ""))
     }

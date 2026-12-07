@@ -142,6 +142,48 @@ def unusual_feed(limit: int = 50) -> dict:
     return {"items": items[:limit], "market_put_call": summary}
 
 
+def call_put_today(top: int = 10) -> dict:
+    """Watchlist-wide call/put mix for today's session, per ticker, and the most-traded contracts."""
+    rows = []
+    for t in config.WATCHLIST:
+        a = options_chain.get_all_chains(t)
+        rows.append(dict(flow.call_put_mix(t, a["chains"], a["spot"], top=top), source=a["source"]))
+    cv = sum(r["call_volume"] for r in rows)
+    pv = sum(r["put_volume"] for r in rows)
+    cp = sum(r["call_premium"] for r in rows)
+    pp = sum(r["put_premium"] for r in rows)
+    total = cv + pv
+    pcr = round(pv / cv, 3) if cv else None
+    label = "neutral" if pcr is None else "bearish" if pcr >= 1.0 else "bullish" if pcr <= 0.7 else "neutral"
+    call_pct = round(cv / total * 100, 1) if total else None
+    put_pct = round(pv / total * 100, 1) if total else None
+    explained = None
+    if total:
+        lean = {"bullish": "콜(상승 베팅)이 우세한 낙관적 분위기", "bearish": "풋(하락 대비)이 우세한 방어적 분위기",
+                "neutral": "콜·풋이 비교적 균형"}[label]
+        explained = f"오늘 관심종목 옵션 거래 {total:,}계약 중 콜 {call_pct}% · 풋 {put_pct}% → {lean}"
+    pick = lambda key: sorted((c for r in rows for c in r[key]), key=lambda c: c["volume"], reverse=True)[:top]
+    popular_calls, popular_puts = pick("top_calls"), pick("top_puts")
+    for r in rows:
+        r["top_calls"], r["top_puts"] = r["top_calls"][:3], r["top_puts"][:3]
+    rows.sort(key=lambda r: r["call_volume"] + r["put_volume"], reverse=True)
+    sources = {r["source"] for r in rows}
+    return {
+        "session_date": provider.now_ny().date().isoformat(),
+        "market_open": provider.is_market_open(),
+        "total": {"call_volume": cv, "put_volume": pv, "call_pct": call_pct, "put_pct": put_pct,
+                  "call_premium": cp, "put_premium": pp,
+                  "call_premium_pct": round(cp / (cp + pp) * 100, 1) if cp + pp else None,
+                  "pcr_volume": pcr, "sentiment": label, "explained": explained},
+        "tickers": rows,
+        "popular_calls": popular_calls,
+        "popular_puts": popular_puts,
+        "note": f"선택된 만기(최대 {config.MAX_EXPIRATIONS}개, {config.MAX_DAYS_TO_EXPIRY}일 이내)의 당일 거래량 기준. "
+                "장 마감 후에는 직전 거래일 수치입니다.",
+        "source": "mock" if "mock" in sources else sorted(sources)[0],
+    }
+
+
 def strategies(ticker: str, expiration: Optional[str] = None) -> dict:
     a = options_chain.get_all_chains(ticker)
     exp = expiration or strategy.pick_strategy_expiration(a["expirations"])

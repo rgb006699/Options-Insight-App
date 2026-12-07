@@ -388,3 +388,50 @@ nonisolated struct NewsResponse: Codable, Sendable {
     let items: [NewsItem]
     let lastRun: NewsRun
 }
+
+// MARK: - Call / put mix (/flow/call-put)
+
+nonisolated struct PopularContract: Codable, Hashable, Identifiable, Sendable {
+    var id: String { contractSymbol }
+    let ticker, contractSymbol: String
+    let type: OptionType
+    let strike: Double
+    let expiration: String
+    let dte, volume, openInterest: Int
+    let mark, premium, iv: Double
+    let otm: Bool
+    let moneynessPct: Double
+}
+
+nonisolated struct TickerCallPut: Codable, Hashable, Identifiable, Sendable {
+    var id: String { ticker }
+    let ticker: String
+    let spot: Double
+    let callVolume, putVolume: Int
+    let callPct, putPct: Double?
+    let callPremium, putPremium: Double
+    let pcrVolume: Double?
+    let sentiment: Direction
+    let topCalls, topPuts: [PopularContract]
+    let source: DataSource
+}
+
+nonisolated struct CallPutTotal: Codable, Hashable, Sendable {
+    let callVolume, putVolume: Int
+    let callPct, putPct: Double?
+    let callPremium, putPremium: Double
+    let callPremiumPct: Double?
+    let pcrVolume: Double?
+    let sentiment: Direction
+    let explained: String?
+}
+
+nonisolated struct CallPutResponse: Codable, Hashable, Sendable {
+    let sessionDate: String
+    let marketOpen: Bool
+    let total: CallPutTotal
+    let tickers: [TickerCallPut]
+    let popularCalls, popularPuts: [PopularContract]
+    let note: String
+    let source: DataSource
+}

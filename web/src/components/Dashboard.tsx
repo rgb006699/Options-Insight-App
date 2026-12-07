@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useOverview } from "@/lib/api";
 import type { Leg } from "@/lib/types";
+import CallPutPanel from "./CallPutPanel";
 import NewsFeed from "./NewsFeed";
 import Positions from "./Positions";
 import PriceGexChart from "./PriceGexChart";
@@ -13,7 +14,7 @@ import UnusualFeed from "./UnusualFeed";
 import Watchlist from "./Watchlist";
 import { ErrorBox, Skeleton, Tabs, useStoredValue } from "./ui";
 
-type CenterTab = "strategies" | "simulator" | "positions";
+type CenterTab = "strategies" | "simulator" | "callput" | "positions";
 const STORE_KEY = "oi.selectedTicker";
 
 export default function Dashboard() {
@@ -58,6 +59,7 @@ export default function Dashboard() {
           <Tabs<CenterTab> value={tab} onChange={setTab} tabs={[
             { id: "strategies", label: "전략 추천" },
             { id: "simulator", label: "P&L 시뮬레이터" },
+            { id: "callput", label: "콜·풋 동향" },
             { id: "positions", label: "내 모의 포지션" },
           ]} />
           <span className="text-[11px] text-muted">교육·연구용 · 투자 권유 아님</span>
@@ -68,6 +70,7 @@ export default function Dashboard() {
           ov ? <Simulator key={`${ticker}-${preset.id}`} ticker={ticker} spot={ov.quote.price} preset={preset.value} />
             : <Skeleton className="h-[500px]" />
         )}
+        {tab === "callput" && <CallPutPanel ticker={ticker} onSelect={select} />}
         {tab === "positions" && <Positions onSelect={select} />}
       </main>
 

@@ -290,3 +290,33 @@ export interface NewsItem {
 }
 
 export interface NewsResponse { items: NewsItem[]; last_run: NewsRun }
+
+export interface PopularContract {
+  ticker: string; contract_symbol: string; type: OptionType; strike: number;
+  expiration: string; dte: number; volume: number; open_interest: number;
+  mark: number; premium: number; iv: number; otm: boolean;
+  moneyness_pct: number;
+}
+
+export interface TickerCallPut {
+  ticker: string; spot: number;
+  call_volume: number; put_volume: number;
+  call_pct: number | null; put_pct: number | null;
+  call_premium: number; put_premium: number;
+  pcr_volume: number | null; sentiment: Direction;
+  top_calls: PopularContract[]; top_puts: PopularContract[];
+  source: DataSource;
+}
+
+export interface CallPutResponse {
+  session_date: string; market_open: boolean;
+  total: {
+    call_volume: number; put_volume: number; call_pct: number | null; put_pct: number | null;
+    call_premium: number; put_premium: number; call_premium_pct: number | null;
+    pcr_volume: number | null; sentiment: Direction; explained: string | null;
+  };
+  tickers: TickerCallPut[];
+  popular_calls: PopularContract[];
+  popular_puts: PopularContract[];
+  note: string; source: DataSource;
+}

@@ -4,6 +4,7 @@ import SwiftUI
 final class WatchlistViewModel {
     var items: [WatchlistItem] = []
     var marketOpen: Bool?
+    var callPut: CallPutResponse?
     var error: String?
     var loading = false
 
@@ -13,8 +14,10 @@ final class WatchlistViewModel {
         do {
             async let list = APIClient.shared.watchlist()
             async let health = APIClient.shared.health()
+            async let mix = APIClient.shared.callPut(top: 10)
             items = try await list.items
             marketOpen = try? await health.marketOpen
+            if let m = try? await mix { callPut = m }
             error = nil
         } catch is CancellationError {
         } catch {
@@ -36,6 +39,10 @@ struct WatchlistView: View {
                 if vm.items.isEmpty && vm.loading {
                     ForEach(0..<6, id: \.self) { _ in LoadingCard(height: 64).listRowBackground(Color.clear) }
                 }
+                if let cp = vm.callPut {
+                    NavigationLink(value: CallPutRoute()) { CallPutSummaryCard(data: cp) }
+                        .listRowBackground(Theme.panel)
+                }
                 ForEach(vm.items) { item in
                     NavigationLink(value: item.ticker) {
                         WatchlistRow(item: item)
@@ -51,6 +58,7 @@ struct WatchlistView: View {
             .background(Theme.bg)
             .navigationTitle("관심종목")
             .navigationDestination(for: String.self) { TickerDetailView(ticker: $0) }
+            .navigationDestination(for: CallPutRoute.self) { _ in CallPutView() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if let open = vm.marketOpen {

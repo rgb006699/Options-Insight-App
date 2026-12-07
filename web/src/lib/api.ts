@@ -2,7 +2,7 @@
 
 import useSWR, { type SWRConfiguration } from "swr";
 import type {
-  ChainResponse, ExpirationsResponse, FlowResponse, GexResponse, HealthResponse, HistoryResponse,
+  CallPutResponse, ChainResponse, ExpirationsResponse, FlowResponse, GexResponse, HealthResponse, HistoryResponse,
   NewsResponse, OverviewResponse, Position, PositionCreate, PositionsResponse, SimulateRequest,
   SimulateResponse, StrategiesResponse, UnusualFeedResponse, WatchlistResponse,
 } from "./types";
@@ -61,6 +61,8 @@ export const useFlow = (t: string | null) =>
   useApi<FlowResponse>(t ? `/tickers/${t}/flow` : null, { refreshInterval: 5 * MIN });
 export const useUnusual = (limit = 40) =>
   useApi<UnusualFeedResponse>(`/flow/unusual?limit=${limit}`, { refreshInterval: 5 * MIN });
+export const useCallPut = (top = 10) =>
+  useApi<CallPutResponse>(`/flow/call-put?top=${top}`, { refreshInterval: 5 * MIN });
 export const useStrategies = (t: string | null, exp: string | null) =>
   useApi<StrategiesResponse>(
     t ? `/tickers/${t}/strategies${exp ? `?expiration=${exp}` : ""}` : null,

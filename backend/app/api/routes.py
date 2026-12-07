@@ -87,6 +87,11 @@ def unusual(limit: int = Query(50, ge=1, le=200)):
     return _call(services.unusual_feed, limit)
 
 
+@router.get("/flow/call-put")
+def call_put(top: int = Query(10, ge=1, le=30)):
+    return _call(services.call_put_today, top)
+
+
 @router.get("/tickers/{ticker}/strategies")
 def strategies(ticker: str, expiration: Optional[str] = None):
     return _call(services.strategies, _ticker(ticker), expiration)
