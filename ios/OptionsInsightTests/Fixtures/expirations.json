@@ -1,0 +1,1 @@
+{"ticker": "ORCL", "expirations": [{"date": "2026-12-11", "dte": 4}, {"date": "2026-12-18", "dte": 11}, {"date": "2026-12-24", "dte": 17}, {"date": "2027-01-08", "dte": 32}, {"date": "2027-01-22", "dte": 46}], "source": "mock"}
