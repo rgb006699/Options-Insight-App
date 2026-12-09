@@ -7,7 +7,7 @@ import type {
   SimulateResponse, StrategiesResponse, UnusualFeedResponse, WatchlistResponse,
 } from "./types";
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://localhost:8000/api/v1").replace(/\/$/, "");
 
 // ---- access code (hosted backend) and slow-start tracking ----
 
