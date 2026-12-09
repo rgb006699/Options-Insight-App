@@ -9,6 +9,30 @@ import type {
 
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api/v1").replace(/\/$/, "");
 
+// ---- access code (hosted backend) and slow-start tracking ----
+
+export const ACCESS_KEY = "oi.accessCode";
+export const AUTH_EVENT = "oi:auth-required";
+
+export function getAccessCode(): string {
+  try { return localStorage.getItem(ACCESS_KEY) ?? ""; } catch { return ""; }
+}
+
+export function setAccessCode(code: string) {
+  try { localStorage.setItem(ACCESS_KEY, code.trim()); } catch { /* ignore */ }
+}
+
+// A request still pending after a few seconds usually means a free-tier server is waking up.
+const SLOW_MS = 4000;
+let slowCount = 0;
+const slowListeners = new Set<() => void>();
+const emitSlow = () => slowListeners.forEach((l) => l());
+export const slowRequests = {
+  subscribe: (cb: () => void) => { slowListeners.add(cb); return () => { slowListeners.delete(cb); }; },
+  get: () => slowCount > 0,
+  getServer: () => false,
+};
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -17,14 +41,25 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
+  const code = getAccessCode();
+  let slow = false;
+  const timer = setTimeout(() => { slow = true; slowCount++; emitSlow(); }, SLOW_MS);
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(code ? { "X-Access-Code": code } : {}),
+        ...(init?.headers ?? {}),
+      },
     });
   } catch {
     throw new ApiError(0, `백엔드(${API_BASE})에 연결할 수 없습니다. 서버가 실행 중인지 확인하세요.`);
+  } finally {
+    clearTimeout(timer);
+    if (slow) { slowCount--; emitSlow(); }
   }
+  if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_EVENT));
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => null);
   if (!res.ok) {

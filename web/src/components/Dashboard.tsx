@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useOverview } from "@/lib/api";
 import type { Leg } from "@/lib/types";
+import AccessGate from "./AccessGate";
 import CallPutPanel from "./CallPutPanel";
 import NewsFeed from "./NewsFeed";
 import Positions from "./Positions";
@@ -46,6 +47,7 @@ export default function Dashboard() {
 
   return (
     <div className="grid h-screen min-w-[1180px] grid-cols-[288px_minmax(0,1fr)_360px] gap-3 bg-bg p-3">
+      <AccessGate />
       <Watchlist selected={ticker} onSelect={select} />
 
       <main className="scroll-thin min-h-0 space-y-3 overflow-y-auto pr-1">

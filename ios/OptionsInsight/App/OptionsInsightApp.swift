@@ -64,6 +64,7 @@ struct RootView: View {
 struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(APIClient.baseKey) private var base = APIClient.defaultBase
+    @AppStorage(APIClient.codeKey) private var code = ""
     @State private var status: String?
     @State private var checking = false
 
@@ -84,7 +85,16 @@ struct SettingsSheet: View {
                 } header: {
                     Text("백엔드 서버 주소")
                 } footer: {
-                    Text("시뮬레이터에서는 기본값(localhost)을 그대로 쓰면 됩니다. 실제 iPhone에서는 Mac의 Wi-Fi IP 주소를 입력하고, 백엔드를 `--host 0.0.0.0`으로 실행하세요.")
+                    Text("시뮬레이터에서는 기본값(localhost)을 그대로 쓰면 됩니다. 실제 iPhone에서는 Mac의 Wi-Fi IP 주소를 입력하고, 백엔드를 `--host 0.0.0.0`으로 실행하세요. 무료 호스팅(Render) 주소는 https://…onrender.com/api/v1 형식입니다.")
+                }
+                Section {
+                    SecureField("비워두면 로컬 서버용", text: $code)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("접근 코드")
+                } footer: {
+                    Text("호스팅한 서버에 설정한 ACCESS_CODE 값입니다. 로컬 서버에는 필요 없습니다.")
                 }
                 Section {
                     Button("기본값으로 되돌리기") { base = APIClient.defaultBase }
@@ -101,6 +111,7 @@ struct SettingsSheet: View {
         defer { checking = false }
         do {
             let h = try await APIClient.shared.health()
+            _ = try await APIClient.shared.expirations("SPY") // health is open; this one checks the access code
             status = "✓ 연결됨 · 데이터 모드 \(h.dataMode) · \(h.marketOpen ? "정규장" : "장 마감")"
         } catch {
             status = error.localizedDescription

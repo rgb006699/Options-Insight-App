@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from . import config, db
+from . import config, db, store
 from .data import market, options_chain, provider
 from .engine import flow, gex, plain_english, strategy
 from .engine import volatility as vol
@@ -268,12 +268,10 @@ def create_position(ticker: str, strategy_name: str, legs: List[dict], note: Opt
     spot = market.get_quote(ticker)["data"]["price"]
     filled = fill_legs(ticker, legs, spot)
     cost = strategy.entry_cost(filled)
-    with db.connection() as conn:
-        cur = conn.execute(
-            "INSERT INTO positions(ticker,strategy_name,legs,entry_spot,entry_cost,status,note,opened_at)"
-            " VALUES (?,?,?,?,?,'open',?,?)",
-            (ticker, strategy_name, json.dumps(filled), spot, cost, note, _now()))
-        pid = cur.lastrowid
+    pid = store.execute(
+        "INSERT INTO positions(ticker,strategy_name,legs,entry_spot,entry_cost,status,note,opened_at)"
+        " VALUES (?,?,?,?,?,'open',?,?)",
+        (ticker, strategy_name, json.dumps(filled), spot, cost, note, _now())).lastrowid
     return get_position(pid)
 
 
@@ -326,14 +324,12 @@ def list_positions(status: Optional[str] = None) -> List[dict]:
         sql += " WHERE status = ?"
         args.append(status)
     sql += " ORDER BY opened_at DESC"
-    with db.connection() as conn:
-        rows = conn.execute(sql, args).fetchall()
-    return [_value_position(r) for r in rows]
+    return [_value_position(r) for r in store.execute(sql, args).rows]
 
 
 def _get_row(pid: int):
-    with db.connection() as conn:
-        row = conn.execute("SELECT * FROM positions WHERE id = ?", (pid,)).fetchone()
+    rows = store.execute("SELECT * FROM positions WHERE id = ?", (pid,)).rows
+    row = rows[0] if rows else None
     if not row:
         raise NotFound(f"position {pid} not found")
     return row
@@ -348,13 +344,11 @@ def close_position(pid: int) -> dict:
     if row["status"] == "closed":
         raise BadRequest("position already closed")
     current = _value_position(row)
-    with db.connection() as conn:
-        conn.execute("UPDATE positions SET status='closed', closed_at=?, close_value=? WHERE id=?",
-                     (_now(), current["current_value"], pid))
+    store.execute("UPDATE positions SET status='closed', closed_at=?, close_value=? WHERE id=?",
+                  (_now(), current["current_value"], pid))
     return get_position(pid)
 
 
 def delete_position(pid: int) -> None:
     _get_row(pid)
-    with db.connection() as conn:
-        conn.execute("DELETE FROM positions WHERE id = ?", (pid,))
+    store.execute("DELETE FROM positions WHERE id = ?", (pid,))

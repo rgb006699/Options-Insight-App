@@ -26,6 +26,30 @@ Open http://localhost:8000/docs.
 - **AI summaries:** install [Ollama](https://ollama.com) and run `ollama pull llama3.1:8b`, or set `GEMINI_API_KEY` (free tier) in `backend/.env`. If neither is available, the built-in keyword scorer is used.
 - **Tests:** `cd backend && .venv/bin/python -m pytest -q` (runs fully offline)
 
+## Deploy for free (use it from any device)
+
+The dashboard goes to GitHub Pages, the API to Render's free tier, and paper trades to Turso (hosted SQLite).
+Nothing secret is committed: every key below is typed into the hosts' own settings pages.
+
+1. **Turso (paper trades).** Sign up at turso.tech → create a database → copy its URL (`libsql://….turso.io`)
+   and create a database token.
+2. **Render (API).** Sign up at render.com with GitHub → **New → Blueprint** → pick this repo. It reads
+   `render.yaml` and asks for:
+   - `ACCESS_CODE`: any long passphrase you choose. Every app/browser will ask for it once.
+   - `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`: from step 1.
+   - `GEMINI_API_KEY`: optional (free key from Google AI Studio). Without it, news uses keyword scoring.
+   When it's live, open `https://<your-service>.onrender.com/api/v1/health`.
+3. **GitHub Pages (dashboard).** In this repo: **Settings → Pages → Source: GitHub Actions**. Then
+   **Settings → Secrets and variables → Actions → Variables → New variable**: `API_BASE` =
+   `https://<your-service>.onrender.com/api/v1`. Re-run the "Deploy dashboard to GitHub Pages" workflow
+   (Actions tab). The dashboard is then at `https://<user>.github.io/Options-Insight-App/`.
+4. **iPhone.** Settings (⚙︎) → server address = the Render URL above, access code = your `ACCESS_CODE`.
+
+Notes: the free API sleeps after ~15 min idle, so the first request takes 30–60 s (the dashboard says so).
+If Yahoo blocks Render's servers, responses show the 지연/샘플 (delayed/sample) badge instead of live data.
+Ollama isn't available on the hosted API. Local development is unchanged: with no `ACCESS_CODE` and no
+Turso variables, the API is open and stores everything in `backend/data/`.
+
 ## How the backend works
 
 ```

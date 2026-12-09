@@ -12,6 +12,8 @@ final class APIClient {
 
     static let defaultBase = "http://localhost:8000/api/v1"
     static let baseKey = "apiBaseURL"
+    /// Access code for a hosted backend (sent as X-Access-Code); empty for a local backend.
+    static let codeKey = "apiAccessCode"
 
     /// The Simulator reaches the Mac at localhost; a physical iPhone needs the Mac's LAN address
     /// (set in the app's settings sheet).
@@ -84,6 +86,10 @@ final class APIClient {
         }
         var req = URLRequest(url: url, timeoutInterval: 90)
         req.httpMethod = method
+        if let code = UserDefaults.standard.string(forKey: Self.codeKey)?.trimmingCharacters(in: .whitespaces),
+           !code.isEmpty {
+            req.setValue(code, forHTTPHeaderField: "X-Access-Code")
+        }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try encoder.encode(body)
@@ -100,6 +106,9 @@ final class APIClient {
             throw APIError(status: 0, message: "서버(\(baseURL))에 연결할 수 없습니다. 백엔드가 실행 중인지, 설정의 서버 주소가 맞는지 확인하세요.")
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401 {
+            throw APIError(status: 401, message: "접근 코드가 없거나 틀렸습니다. 설정(⚙︎)에서 접근 코드를 입력하세요.")
+        }
         guard (200..<300).contains(status) else {
             let detail = (try? decoder.decode(ErrorBody.self, from: data))?.detail
             throw APIError(status: status, message: detail ?? "요청 실패 (\(status))")

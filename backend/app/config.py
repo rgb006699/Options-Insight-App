@@ -73,3 +73,10 @@ HTTP_USER_AGENT = _env("HTTP_USER_AGENT", "OptionsInsight/0.1 (personal research
 
 ENABLE_SCHEDULER = _env("ENABLE_SCHEDULER", "1") == "1"
 CORS_ORIGINS = [o.strip() for o in _env("CORS_ORIGINS", "*").split(",") if o.strip()]
+
+# Shared secret for a hosted deployment. Empty = open (local use). Clients send it as X-Access-Code.
+ACCESS_CODE = _env("ACCESS_CODE", "")
+
+# Paper-trading positions go to Turso (hosted SQLite) when set; otherwise the local SQLite file.
+TURSO_DATABASE_URL = _env("TURSO_DATABASE_URL", "")
+TURSO_AUTH_TOKEN = _env("TURSO_AUTH_TOKEN", "")
