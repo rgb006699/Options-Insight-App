@@ -238,6 +238,7 @@ export interface StrategyMetrics {
   breakevens: number[];
   probability_of_profit: number;
   expected_value: number;
+  expected_value_signal: "positive" | "negative" | "none";
   probability_model: "smile" | "flat";
   probability_flat: number;
   probability_history: number | null;

@@ -100,8 +100,8 @@ function Card({ s, rank, spot, onOpen }: {
           <dd className="num text-right">{money(Math.abs(m.net_cost))}</dd>
           <dt className="text-muted"><Term tip="만기 시 손익이 0이 되는 주가">손익분기</Term></dt>
           <dd className="num text-right">{m.breakevens.map((b) => price(b)).join(" / ") || "—"}</dd>
-          <dt className="text-muted"><Term tip="기대값(EV): 옵션 가격이 암시하는 확률로 가중한 만기 평균 손익. 0 근처의 작은 값은 호가 오차 수준이라 의미가 없습니다.">기대값</Term></dt>
-          <dd className={cx("num text-right", signTone(m.expected_value))}>{money(m.expected_value, { sign: true })}</dd>
+          <dt className="text-muted"><Term tip="기대값(EV): 옵션 가격이 암시하는 확률로 가중한 만기 평균 손익. 회색 값은 모델 오차나 이자 수준이라 의미가 없고 적합도 점수에도 넣지 않습니다.">기대값</Term></dt>
+          <dd className={cx("num text-right", m.expected_value_signal === "none" ? "text-muted" : signTone(m.expected_value))}>{money(m.expected_value, { sign: true })}</dd>
         </dl>
       </div>
 

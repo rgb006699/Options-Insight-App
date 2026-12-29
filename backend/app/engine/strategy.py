@@ -89,6 +89,17 @@ def leg_odds(legs: List[dict], expiration: str, implied: distribution.Dist,
     return out
 
 
+def ev_signal(ev: float, cost: float, legs: List[dict], dist: distribution.Dist) -> str:
+    """"positive"/"negative" only when EV, net of interest on the money tied up, exceeds the model's own pricing
+    error on these option legs; otherwise "none"."""
+    if dist.reprice_error_pct is None:
+        return "none"
+    contracts = sum(l["quantity"] for l in legs if l["type"] != "stock")
+    noise = dist.reprice_error_pct / 100 * dist.spot * MULT * contracts
+    edge = ev - cost * (math.exp(config.RISK_FREE_RATE * dist.T) - 1)
+    return "none" if abs(edge) <= noise else "positive" if edge > 0 else "negative"
+
+
 def analyze(legs: List[dict], spot: float, ref_iv: Optional[float] = None, heatmap_cols: int = 8,
             heatmap_rows: int = 21, implied: Optional[distribution.Dist] = None,
             hist: Optional[distribution.Dist] = None) -> dict:
@@ -157,6 +168,7 @@ def analyze(legs: List[dict], spot: float, ref_iv: Optional[float] = None, heatm
         "breakevens": breakevens,
         "probability_of_profit": round(pop, 4),
         "expected_value": round(ev, 2),
+        "expected_value_signal": ev_signal(ev, cost, legs, main),
         "probability_model": main.model,
         "probability_flat": round(pop_flat, 4),
         "probability_history": None if pop_hist is None else round(pop_hist, 4),
@@ -346,7 +358,7 @@ def score_strategy(key: str, analysis: dict, view: dict, iv_regime: str, earning
     if analysis["max_loss"] is None:
         s -= 10
         reasons.append("최대 손실이 무제한 → 초보자에게 위험")
-    if analysis["expected_value"] > 0:
+    if analysis["expected_value_signal"] == "positive":
         s += 5
     return int(max(1, min(99, round(s)))), reasons
 
@@ -384,7 +396,7 @@ def recommend(chain: dict, closes: List[float], news_sentiment: Optional[float],
             "metrics": {k: a[k] for k in ("net_cost", "cost_type", "max_profit", "max_loss", "unlimited_profit",
                                           "unlimited_loss", "breakevens", "probability_of_profit",
                                           "expected_value", "greeks", "greeks_explained", "days_to_expiry",
-                                          "probability_model", "probability_flat", "probability_history",
+                                          "expected_value_signal", "probability_model", "probability_flat", "probability_history",
                                           "expected_value_history", "leg_odds")},
             "curve": a["curve"][::4],
             "scenarios": scenarios(key, a),

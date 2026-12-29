@@ -341,6 +341,7 @@ interface StrategyMetrics {
   breakevens: number[];
   probability_of_profit: number;   // 0..1, option-implied (per-strike IV, or one IV when that reprices quotes better)
   expected_value: number;          // $ at expiry, same distribution
+  expected_value_signal: "positive" | "negative" | "none";  // "none" = within model pricing error after interest
   probability_model: "smile" | "flat";
   probability_flat: number;               // PoP with one ATM IV for all strikes
   probability_history: number | null;     // PoP at 30-day realized volatility; null with under 31 bars

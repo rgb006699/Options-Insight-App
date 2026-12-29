@@ -107,6 +107,19 @@ def test_analyze_agrees_with_the_distribution():
     assert a["leg_odds"][0]["itm"] == pytest.approx(d.prob_above(100), abs=0.001)
 
 
+def test_small_expected_values_are_not_a_signal():
+    d = distribution.lognormal(100, 0.3, 0.1)
+    d.reprice_error_pct = 0.03                  # $3 per contract
+    call = [{"type": "call", "quantity": 1}]
+    assert strategy.ev_signal(2.0, 300, call, d) == "none"
+    assert strategy.ev_signal(40.0, 300, call, d) == "positive"
+    assert strategy.ev_signal(-40.0, 300, call, d) == "negative"
+    stock = [{"type": "stock", "quantity": 100}, {"type": "call", "quantity": 1}]
+    assert strategy.ev_signal(40.0, 9800, stock, d) == "none"   # just interest on $9,800
+    d.reprice_error_pct = None
+    assert strategy.ev_signal(40.0, 300, call, d) == "none"
+
+
 def test_calibration_recovers_known_hit_rates():
     rng = np.random.default_rng(3)
     closes = {str(i): list(100 * np.exp(np.cumsum(rng.normal(0, 0.01, 500)))) for i in range(10)}
