@@ -20,7 +20,7 @@ data - better history, monthly cost; (3) a new chart library - extra dependency,
 | Model | mean repricing error, % of spot | inside bid/ask |
 |---|---|---|
 | one ATM IV for all strikes (before) | 0.084% | 36% |
-| smile fitted within 3 sigma | 0.027% | 80% |
+| smile fitted within 3 sigma | 0.026% | about 80% |
 
 A few short expirations price better with one IV, so each expiration uses whichever model reprices its own quotes better.
 Scaling the past-movement range by past fat tails did not improve hit rates consistently, so it was left out.

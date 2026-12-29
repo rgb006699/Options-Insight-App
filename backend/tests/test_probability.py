@@ -51,6 +51,26 @@ def test_too_few_quotes_fall_back_to_one_iv():
     assert distribution.implied(make_chain(skew, strikes=(98, 100, 102)), 0.1).model == "flat"
 
 
+def test_tails_have_no_false_bump_and_ranges_widen_with_time():
+    previous = None
+    for T in (0.02, 0.05, 0.1, 0.15):
+        d = distribution.implied(make_chain(skew, T=T, strikes=range(70, 131)), T)
+        edges = np.linspace(d.quantile(0.002), d.quantile(0.998), 61)
+        bins = np.diff([d.prob_below(e) for e in edges])
+        moves = np.diff(bins)
+        signs = np.sign(moves[np.abs(moves) > bins.max() * 0.01])
+        assert ((signs[:-1] < 0) & (signs[1:] > 0)).sum() == 0      # never rises again after falling
+        r = d.range()
+        assert previous is None or (r["lo95"] < previous["lo95"] and r["hi95"] > previous["hi95"])
+        previous = r
+
+
+def test_header_and_chart_show_the_same_range(client):
+    moves = client.get("/api/v1/tickers/NVDA/overview").json()["volatility"]["expected_moves"]
+    cone = client.get("/api/v1/tickers/NVDA/forecast").json()["cone"]
+    assert [(m["lower"], m["upper"]) for m in moves] == [(c["implied"]["lo68"], c["implied"]["hi68"]) for c in cone]
+
+
 def test_touch_is_at_least_the_finish_probability_and_matches_simulation():
     d = distribution.lognormal(100, 0.3, 0.1)
     rng = np.random.default_rng(1)

@@ -108,6 +108,7 @@ def fit_smile(points: List[tuple], spot: float) -> Optional[Callable[[float], fl
         k = min(max(math.log(strike / spot), lo), hi)  # flat extrapolation outside the data
         return float(min(3.0, max(0.03, np.polyval(coef, k))))
 
+    smile.bounds = (spot * math.exp(lo), spot * math.exp(hi))   # strikes the fit is based on
     return smile
 
 

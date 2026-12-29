@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useExpirations, useStrategies } from "@/lib/api";
 import type { CurvePoint, Leg, StrategyCard } from "@/lib/types";
-import { directionKo, directionTone, money, price, regimeKo, regimeTone, signTone } from "@/lib/format";
+import { decPct, directionKo, directionTone, money, price, regimeKo, regimeTone, signTone } from "@/lib/format";
 import { Badge, cx, ErrorBox, Meter, Skeleton, SourceBadge, Term } from "./ui";
 
 export default function StrategyPanel({ ticker, onOpen }: {
@@ -30,6 +30,9 @@ export default function StrategyPanel({ ticker, onOpen }: {
               <Badge tone={regimeTone[data.iv_regime]}>{regimeKo[data.iv_regime]}</Badge>
               {data.earnings_warning && (
                 <Badge tone="bg-warn/20 text-warn ring-warn/40" title="매수 전략 감점, 매도/스프레드 가점">⚠ 실적 D-{data.earnings.days_until}</Badge>
+              )}
+              {!data.earnings_warning && data.earnings_before_expiry && (
+                <Badge tone="bg-warn/15 text-warn ring-warn/30" title="선택한 만기 전에 실적 발표가 있습니다. 적합도 점수에는 반영되지 않습니다.">⚠ 만기 전 실적 {data.earnings.date}</Badge>
               )}
               <SourceBadge source={data.source} />
             </>
@@ -97,15 +100,15 @@ function Card({ s, rank, spot, onOpen }: {
           <dd className="num text-right">{money(Math.abs(m.net_cost))}</dd>
           <dt className="text-muted"><Term tip="만기 시 손익이 0이 되는 주가">손익분기</Term></dt>
           <dd className="num text-right">{m.breakevens.map((b) => price(b)).join(" / ") || "—"}</dd>
-          <dt className="text-muted"><Term tip="기대값(EV): 확률분포로 가중한 만기 평균 손익. 양수면 통계적으로 유리">기대값</Term></dt>
+          <dt className="text-muted"><Term tip="기대값(EV): 옵션 가격이 암시하는 확률로 가중한 만기 평균 손익. 0 근처의 작은 값은 호가 오차 수준이라 의미가 없습니다.">기대값</Term></dt>
           <dd className={cx("num text-right", signTone(m.expected_value))}>{money(m.expected_value, { sign: true })}</dd>
         </dl>
       </div>
 
       <div className="mt-3">
         <div className="mb-1 flex justify-between text-[11px]">
-          <Term tip="승률(PoP): 옵션 가격에 반영된 변동성으로 계산한, 만기에 이익으로 끝날 확률">승률</Term>
-          <span className="num font-medium">{Math.round(m.probability_of_profit * 100)}%</span>
+          <Term tip="승률(PoP): 만기에 이익으로 끝날 확률. 옵션은 행사가별 옵션 가격이 암시하는 값, 과거는 최근 30일 실제 변동성 기준입니다.">승률</Term>
+          <span className="num font-medium">옵션 {decPct(m.probability_of_profit, 0)} <span className="text-muted">· 과거 {decPct(m.probability_history, 0)}</span></span>
         </div>
         <Meter value={m.probability_of_profit * 100}
           tone={m.probability_of_profit >= 0.6 ? "bg-bull" : m.probability_of_profit >= 0.4 ? "bg-warn" : "bg-bear"} />

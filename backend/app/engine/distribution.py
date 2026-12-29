@@ -85,12 +85,31 @@ def lognormal(spot: float, sigma: float, T: float, model: str = "flat") -> Dist:
     return Dist(x=x, cdf=cdf, spot=spot, T=T, model=model, iv_at=lambda k: sigma)
 
 
+def _with_tails(smile: Callable[[float], float], spot: float, sd: float) -> Callable[[float], float]:
+    """Continue the smile past its last quote with a slope that fades out. Going flat at once would bend the
+    price curve there and put a false bump of probability at that strike."""
+    lo, hi = (math.log(k / spot) for k in smile.bounds)
+    iv = lambda x: smile(spot * math.exp(x))
+    step = (hi - lo) * 0.02
+    slope_lo, slope_hi = (iv(lo + step) - iv(lo)) / step, (iv(hi) - iv(hi - step)) / step
+
+    def at(k: float) -> float:
+        x = math.log(k / spot)
+        if x < lo:
+            return max(0.01, iv(lo) - slope_lo * sd * (1 - math.exp((x - lo) / sd)))
+        if x > hi:
+            return max(0.01, iv(hi) + slope_hi * sd * (1 - math.exp((hi - x) / sd)))
+        return iv(x)
+
+    return at
+
+
 def from_smile(spot: float, T: float, atm: float, iv_at: Callable[[float], float]) -> Dist:
     """Breeden-Litzenberger: the slope of call prices across strikes gives the cumulative probability."""
     T, r = max(T, bs.MIN_T), config.RISK_FREE_RATE
     x = _edges(spot, atm, T)
     iv = np.array([iv_at(float(k)) for k in x])
-    # Round off the corners where the fitted smile goes flat; a corner would put false mass at one price.
+    # Light smoothing, so a small corner in the fitted smile does not put false mass at one price.
     half = POINTS // 16
     w = np.exp(-0.5 * (np.arange(-half, half + 1) / (half / 4)) ** 2)
     iv = np.convolve(np.pad(iv, half, mode="edge"), w / w.sum(), "valid")
@@ -124,6 +143,8 @@ def implied(chain: dict, T: float, iv_shift: float = 0.0) -> Optional[Dist]:
     rows = [c for c in chain["calls"] if c["strike"] >= spot] + [c for c in chain["puts"] if c["strike"] < spot]
     rows = [c for c in rows if c["strike"] > 0 and abs(math.log(c["strike"] / spot)) <= reach and c["mark"] > MIN_BID]
     smile = options_chain.fit_smile([(c["strike"], c["iv"], c["open_interest"] + c["volume"]) for c in rows], spot)
+    if smile:
+        smile = _with_tails(smile, spot, atm * math.sqrt(max(T, bs.MIN_T)))
     best = flat
     if rows:
         quotes = [(c["type"], c["strike"], c["mark"]) for c in rows]

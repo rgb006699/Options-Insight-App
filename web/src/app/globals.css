@@ -17,6 +17,11 @@
   --color-bear-soft: #ff8f8f;
   --color-warn: #f5b942;
   --color-accent: #7aa2ff;
+  /* hist = past-movement estimates (accent = option-implied); ma-* = moving averages, also told apart by dash */
+  --color-hist: #d28e05;
+  --color-ma-20: #00a888;
+  --color-ma-50: #9887ef;
+  --color-ma-200: #b6c2cf;
 
   --font-sans: var(--font-geist-sans), "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;

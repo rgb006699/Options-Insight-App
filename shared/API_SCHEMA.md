@@ -144,7 +144,7 @@ interface Volatility {
 }
 interface ExpectedMove {
   expiration: string; dte: number /* int */; iv: number;
-  dollars: number; percent: number; upper: number; lower: number;  // ±1 standard deviation
+  dollars: number; percent: number; upper: number; lower: number;  // option-implied 68% range; dollars = half its width
   explained: string;
 }
 interface GexLevels {
@@ -194,6 +194,38 @@ interface OptionContract {
   iv: number; iv_source: IvSource;
   in_the_money: boolean;
   delta: number; gamma: number; theta: number /* per day */; vega: number /* per 1 vol pt */;
+}
+```
+
+## GET `/tickers/{ticker}/forecast?expiration=YYYY-MM-DD`
+Price ranges for every expiration and the distribution for one (default: the strategy expiration; unknown date -> 422).
+`implied` is risk-neutral (from option quotes); `history` is lognormal at 30-day realized volatility.
+
+```ts
+interface PriceRange { lo95: number; lo68: number; median: number; hi68: number; hi95: number }
+interface ForecastResponse {
+  ticker: string; spot: number; expiration: string; dte: number;
+  model: "smile" | "flat"; reprice_error_pct: number | null;   // mean |model - quote| as % of spot
+  history_hv30: number | null; history_max_day_pct: number | null;  // largest 1-day move in the last 30 days
+  cone: { expiration: string; dte: number; model: "smile" | "flat"; implied: PriceRange;
+          history: PriceRange | null; earnings_before: boolean }[];
+  bins: { from: number; to: number; implied: number; history: number | null }[];   // 60 equal price bins
+  strikes: { strike: number; above: number; above_history: number | null; touch: number }[];
+  earnings: Earnings; earnings_before_expiry: boolean;
+  source: DataSource; as_of: string;
+}
+```
+
+## GET `/calibration`
+How often past forecasts were right. `implied_model` scores ranges logged once per trading day since `since`.
+
+```ts
+interface HitRate { n: number; hit68: number | null; hit95: number | null }  // share that ended inside the range
+interface CalibrationResponse {
+  history_model: (HitRate & { horizon: number /* trading days */; independent_periods: number;
+    reliability: { forecast: number; actual: number }[]; tickers: (HitRate & { ticker: string })[] })[];
+  implied_model: HitRate & { pending: number; days_logged: number; since: string | null };
+  from: string; to: string; source: DataSource;
 }
 ```
 
@@ -285,7 +317,7 @@ interface StrategiesResponse {
   ticker: string; spot: number; expiration: string;
   view: { trend_score: number; news_score: number; direction_score: number; outlook: Direction };
   iv_regime: IvRegime; iv_rank: number | null;
-  earnings: Earnings; earnings_warning: boolean;
+  earnings: Earnings; earnings_warning: boolean; earnings_before_expiry: boolean;
   source: DataSource;
   disclaimer: string;
   strategies: StrategyCard[];
@@ -307,8 +339,14 @@ interface StrategyMetrics {
   max_loss: number | null;    // negative number; null when unlimited
   unlimited_profit: boolean; unlimited_loss: boolean;
   breakevens: number[];
-  probability_of_profit: number;   // 0..1, lognormal at ATM IV
-  expected_value: number;          // $ at expiry
+  probability_of_profit: number;   // 0..1, option-implied (per-strike IV, or one IV when that reprices quotes better)
+  expected_value: number;          // $ at expiry, same distribution
+  probability_model: "smile" | "flat";
+  probability_flat: number;               // PoP with one ATM IV for all strikes
+  probability_history: number | null;     // PoP at 30-day realized volatility; null with under 31 bars
+  expected_value_history: number | null;
+  leg_odds: { type: OptionType; side: Side; strike: number;
+              itm: number; itm_history: number | null; touch: number }[];  // legs expiring first
   greeks: Greeks; greeks_explained: GreeksExplained;
   days_to_expiry: number;
 }
@@ -329,6 +367,7 @@ interface SimulateResponse extends StrategyMetrics {
   ticker: string; spot: number; live_spot: number; iv_shift: number;
   expiration: string;          // earliest leg expiration (the chart's "at expiry")
   legs: Leg[];                 // filled legs
+  earnings_before_expiry: boolean;
   curve: CurvePoint[];         // 121 points
   heatmap: {
     prices: number[];          // 21 rows, high -> low

@@ -43,7 +43,14 @@ def volatility_summary(ticker: str, all_chains: dict) -> dict:
     for ch in chains:
         iv = options_chain.atm_iv(ch)
         if iv:
-            em = vol.expected_move(spot, iv, provider.years_to_expiry(ch["expiration"]) * 365)
+            T = provider.years_to_expiry(ch["expiration"])
+            em = vol.expected_move(spot, iv, T * 365)
+            d = distribution.implied(ch, T)
+            if d:   # the same 68% range as the price chart
+                r = d.range()
+                half = (r["hi68"] - r["lo68"]) / 2
+                em = {"dollars": round(half, 2), "percent": round(half / spot * 100, 2),
+                      "upper": r["hi68"], "lower": r["lo68"]}
             moves.append(dict(em, expiration=ch["expiration"], dte=ch["dte"], iv=round(iv, 4),
                               explained=plain_english.expected_move_explained(em, ch["expiration"])))
     return {
@@ -95,6 +102,11 @@ def forecast(ticker: str, expiration: Optional[str] = None) -> dict:
     if chosen is None:
         raise provider.DataUnavailable(f"no usable quotes for {exp}")
 
+    closes = _closes(ticker)
+    hv30 = vol.realized_vol(closes, 30)
+    recent = closes[-31:]
+    max_day = max((abs(b / a - 1) for a, b in zip(recent, recent[1:])), default=None)
+
     lo, hi = chosen.quantile(0.002), chosen.quantile(0.998)
     n = 60
     edges = [lo + (hi - lo) * i / n for i in range(n + 1)]
@@ -112,6 +124,8 @@ def forecast(ticker: str, expiration: Optional[str] = None) -> dict:
              "touch": round(chosen.touch(k), 4)} for k in listed[atm % step::step]]
     return {"ticker": ticker, "spot": spot, "expiration": exp, "dte": chain["dte"], "model": chosen.model,
             "reprice_error_pct": round(chosen.reprice_error_pct, 3) if chosen.reprice_error_pct is not None else None,
+            "history_hv30": round(hv30, 4) if hv30 else None,
+            "history_max_day_pct": round(max_day * 100, 1) if max_day is not None else None,
             "cone": cone, "bins": bins, "strikes": odds, "earnings": e,
             "earnings_before_expiry": _earnings_before(e, exp), "source": a["source"], "as_of": chain["as_of"]}
 
@@ -130,7 +144,8 @@ def calibration_report() -> dict:
                                                   provider.now_ny().date()),
            "from": min(dates), "to": max(dates),
            "source": "mock" if "mock" in sources else sorted(sources)[0]}
-    db.cache_set("calibration", res, "derived")
+    if res["source"] != "mock":     # retry live data on the next call
+        db.cache_set("calibration", res, "derived")
     return res
 
 

@@ -196,6 +196,39 @@ export interface UnusualFeedResponse {
   market_put_call: { pcr_volume: number | null; sentiment: Direction; explained: string | null };
 }
 
+export interface LegOdds {
+  type: OptionType; side: Side; strike: number;
+  itm: number; itm_history: number | null; touch: number;
+}
+
+export interface PriceRange { lo95: number; lo68: number; median: number; hi68: number; hi95: number }
+export interface ConePoint {
+  expiration: string; dte: number; model: "smile" | "flat";
+  implied: PriceRange; history: PriceRange | null; earnings_before: boolean;
+}
+export interface ForecastResponse {
+  ticker: string; spot: number; expiration: string; dte: number;
+  model: "smile" | "flat"; reprice_error_pct: number | null;
+  history_hv30: number | null; history_max_day_pct: number | null;
+  cone: ConePoint[];
+  bins: { from: number; to: number; implied: number; history: number | null }[];
+  strikes: { strike: number; above: number; above_history: number | null; touch: number }[];
+  earnings: Earnings; earnings_before_expiry: boolean;
+  source: DataSource; as_of: string;
+}
+
+export interface HitRate { n: number; hit68: number | null; hit95: number | null }
+export interface HistoryModelScore extends HitRate {
+  horizon: number; independent_periods: number;
+  reliability: { forecast: number; actual: number }[];
+  tickers: (HitRate & { ticker: string })[];
+}
+export interface CalibrationResponse {
+  history_model: HistoryModelScore[];
+  implied_model: HitRate & { pending: number; days_logged: number; since: string | null };
+  from: string; to: string; source: DataSource;
+}
+
 export interface StrategyMetrics {
   net_cost: number;
   cost_type: CostType;
@@ -205,6 +238,11 @@ export interface StrategyMetrics {
   breakevens: number[];
   probability_of_profit: number;
   expected_value: number;
+  probability_model: "smile" | "flat";
+  probability_flat: number;
+  probability_history: number | null;
+  expected_value_history: number | null;
+  leg_odds: LegOdds[];
   greeks: Greeks; greeks_explained: GreeksExplained;
   days_to_expiry: number;
 }
@@ -224,7 +262,7 @@ export interface StrategiesResponse {
   ticker: string; spot: number; expiration: string;
   view: { trend_score: number; news_score: number; direction_score: number; outlook: Direction };
   iv_regime: IvRegime; iv_rank: number | null;
-  earnings: Earnings; earnings_warning: boolean;
+  earnings: Earnings; earnings_warning: boolean; earnings_before_expiry: boolean;
   source: DataSource;
   disclaimer: string;
   strategies: StrategyCard[];
@@ -241,6 +279,7 @@ export interface SimulateResponse extends StrategyMetrics {
   ticker: string; spot: number; live_spot: number; iv_shift: number;
   expiration: string;
   legs: Leg[];
+  earnings_before_expiry: boolean;
   curve: CurvePoint[];
   heatmap: { prices: number[]; dates: string[]; pnl: number[][] };
 }
