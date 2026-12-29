@@ -114,6 +114,31 @@ interface WatchlistItem {
 }
 ```
 
+## GET `/signals`
+One call-vs-put reading per ticker, combining every chart and data trend. Cached 5 minutes per ticker.
+`call_pct` is how far the signals lean toward calls. It is **not** a probability of profit; `record` holds the
+measured frequencies (watchlist, last 500 trading days, chart signals only: options and news have no free history).
+
+```ts
+interface CallPutSplit { call_pct: number | null; put_pct: number | null; verdict: Direction }  // sums to 100
+interface Signal {
+  key: "trend" | "macd" | "rsi" | "volume" | "premium" | "unusual" | "gamma" | "news";
+  label: string; score: number /* -1 put .. +1 call */; lean: Direction; detail: string; weight: number;
+}
+interface TickerSignal extends CallPutSplit {
+  ticker: string; signals: Signal[];          // signals without data are left out
+  chart_lean: Direction | null;               // trend + MACD + RSI only; the key into record.by_lean
+  earnings_warning: boolean; earnings_days: number | null; source: DataSource;
+}
+interface SignalsResponse {
+  overall: CallPutSplit;                      // plain average of the tickers
+  tickers: TickerSignal[];                    // a ticker without data is left out
+  record: { horizon: number /* trading days */; n: number; base_up_pct: number | null;
+            by_lean: Partial<Record<Direction, { n: number; up_pct: number }>> };  // groups under 100 days left out
+  source: DataSource; note: string;
+}
+```
+
 ## GET `/tickers/{ticker}/overview`
 `ticker` is case-insensitive and must be in the watchlist.
 

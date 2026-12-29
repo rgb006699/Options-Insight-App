@@ -10,6 +10,7 @@ import NewsFeed from "./NewsFeed";
 import Positions from "./Positions";
 import PriceChart from "./PriceChart";
 import ProbabilityPanel from "./ProbabilityPanel";
+import SignalPanel from "./SignalPanel";
 import Simulator, { type Preset } from "./Simulator";
 import StrategyPanel from "./StrategyPanel";
 import TickerHeader from "./TickerHeader";
@@ -58,6 +59,7 @@ export default function Dashboard() {
       <Watchlist selected={ticker} onSelect={select} />
 
       <main className="scroll-thin min-h-0 space-y-3 overflow-y-auto pr-1">
+        <SignalPanel ticker={ticker} />
         {error && <ErrorBox error={error} onRetry={() => mutate()} />}
         {!ov && !error && <Skeleton className="h-[170px]" />}
         {ov && ov.ticker === ticker && <TickerHeader ov={ov} emIndex={emIndex} onEmIndex={setEmIndex} />}

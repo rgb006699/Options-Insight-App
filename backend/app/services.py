@@ -5,7 +5,7 @@ from typing import Dict, List, Optional
 
 from . import config, db, forecast_log, store
 from .data import market, options_chain, provider
-from .engine import calibration, distribution, flow, gex, plain_english, strategy
+from .engine import calibration, distribution, flow, gex, plain_english, signal, strategy
 from .engine import volatility as vol
 from .news import service as news
 
@@ -287,6 +287,52 @@ def call_put_today(top: int = 10) -> dict:
                 "장 마감 후에는 직전 거래일 수치입니다.",
         "source": "mock" if "mock" in sources else sorted(sources)[0],
     }
+
+
+def _signal_record() -> dict:
+    cached = db.cache_get("signal_record", 3600)
+    if cached:
+        return cached["data"]
+    hist = {t: market.get_history(t, HISTORY_DAYS) for t in config.WATCHLIST}
+    res = signal.past_record({t: [b["close"] for b in h["data"]] for t, h in hist.items()})
+    if all(h["source"] != "mock" for h in hist.values()):
+        db.cache_set("signal_record", res, "derived")
+    return res
+
+
+def _signal_item(ticker: str) -> dict:
+    a = options_chain.get_all_chains(ticker)
+    spot, closes = a["spot"], _closes(ticker)
+    signals = signal.ticker_signals(
+        closes, flow.call_put_mix(ticker, a["chains"], spot), flow.unusual_activity(ticker, a["chains"], spot),
+        gex.compute(spot, a["chains"]), spot, news.ticker_sentiment(ticker))
+    earnings = market.get_earnings(ticker)["data"]
+    return dict(signal.combine(signals), ticker=ticker, chart_lean=signal.chart_lean(closes), signals=signals,
+                earnings_warning=earnings["warning"], earnings_days=earnings["days_until"], source=a["source"])
+
+
+def call_put_signals() -> dict:
+    """Call-vs-put reading for each ticker and their plain average. A ticker without data is left out."""
+    rows, error = [], None
+    for t in config.WATCHLIST:
+        cached = db.cache_get(f"signal:{t}", 300)
+        if cached:
+            rows.append(cached["data"])
+            continue
+        try:
+            row = _signal_item(t)
+        except provider.DataUnavailable as e:
+            error = e
+            continue
+        db.cache_set(f"signal:{t}", row, "derived")
+        rows.append(row)
+    scored = [r["call_pct"] for r in rows if r["call_pct"] is not None]
+    if not scored:
+        raise error or provider.DataUnavailable("no signals")
+    sources = {r["source"] for r in rows}
+    return {"overall": signal.split(round(sum(scored) / len(scored))), "tickers": rows, "record": _signal_record(),
+            "source": "mock" if "mock" in sources else sorted(sources)[0],
+            "note": "여러 신호가 콜과 풋 중 어느 쪽으로 기울었는지 보여주는 값이며, 수익이 날 확률이 아닙니다."}
 
 
 def strategies(ticker: str, expiration: Optional[str] = None) -> dict:

@@ -42,6 +42,11 @@ def watchlist():
     return {"items": [_call(services.watchlist_item, t) for t in config.WATCHLIST]}
 
 
+@router.get("/signals")
+def signals():
+    return _call(services.call_put_signals)
+
+
 @router.get("/tickers/{ticker}/overview")
 def overview(ticker: str):
     return _call(services.overview, _ticker(ticker))

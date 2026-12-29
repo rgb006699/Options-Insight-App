@@ -32,6 +32,12 @@ final class DecodingTests: XCTestCase {
         XCTAssertTrue(r.popularCalls.allSatisfy { $0.type == .call })
         XCTAssertTrue(r.popularPuts.allSatisfy { $0.type == .put })
     }
+    func testSignals() throws {
+        let r = try decode(SignalsResponse.self, "signals")
+        XCTAssertEqual(r.tickers.count, 10)
+        for t in r.tickers { XCTAssertEqual((t.callPct ?? 0) + (t.putPct ?? 0), 100) }
+        XCTAssertFalse(r.record.byLean.isEmpty)
+    }
     func testStrategies() throws {
         let s = try decode(StrategiesResponse.self, "strategies")
         XCTAssertFalse(s.strategies.isEmpty)
