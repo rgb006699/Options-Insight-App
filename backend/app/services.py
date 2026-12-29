@@ -3,9 +3,9 @@ import json
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from . import config, db, store
+from . import config, db, forecast_log, store
 from .data import market, options_chain, provider
-from .engine import flow, gex, plain_english, strategy
+from .engine import calibration, distribution, flow, gex, plain_english, strategy
 from .engine import volatility as vol
 from .news import service as news
 
@@ -43,7 +43,14 @@ def volatility_summary(ticker: str, all_chains: dict) -> dict:
     for ch in chains:
         iv = options_chain.atm_iv(ch)
         if iv:
-            em = vol.expected_move(spot, iv, provider.years_to_expiry(ch["expiration"]) * 365)
+            T = provider.years_to_expiry(ch["expiration"])
+            em = vol.expected_move(spot, iv, T * 365)
+            d = distribution.implied(ch, T)
+            if d:   # the same 68% range as the price chart
+                r = d.range()
+                half = (r["hi68"] - r["lo68"]) / 2
+                em = {"dollars": round(half, 2), "percent": round(half / spot * 100, 2),
+                      "upper": r["hi68"], "lower": r["lo68"]}
             moves.append(dict(em, expiration=ch["expiration"], dte=ch["dte"], iv=round(iv, 4),
                               explained=plain_english.expected_move_explained(em, ch["expiration"])))
     return {
@@ -58,6 +65,104 @@ def volatility_summary(ticker: str, all_chains: dict) -> dict:
         "explained": plain_english.iv_explained(atm, rank["iv_rank"], regime) if atm else None,
         "expected_moves": moves,
     }
+
+
+HISTORY_DAYS = 500
+CALIBRATION_HORIZONS = (5, 10, 21)
+
+
+def _hist_dist(ticker: str, spot: float, T: float) -> Optional[distribution.Dist]:
+    hv = vol.realized_vol(_closes(ticker), 30)
+    return distribution.lognormal(spot, hv, T, model="history") if hv else None
+
+
+def _earnings_before(earnings: dict, expiration: str) -> bool:
+    return bool(earnings["date"]) and earnings["date"] <= expiration
+
+
+def forecast(ticker: str, expiration: Optional[str] = None) -> dict:
+    """Price ranges for every expiration, plus the full distribution and strike odds for one of them."""
+    a = options_chain.get_all_chains(ticker)
+    exp = expiration or strategy.pick_strategy_expiration(a["expirations"])
+    if exp not in a["expirations"]:
+        raise BadRequest(f"expiration {exp} not available; choose one of {a['expirations']}")
+    spot, e = a["spot"], market.get_earnings(ticker)["data"]
+    cone, chosen, chosen_hist = [], None, None
+    for ch in a["chains"]:
+        T = provider.years_to_expiry(ch["expiration"])
+        d = distribution.implied(ch, T)
+        if d is None:
+            continue
+        h = _hist_dist(ticker, spot, T)
+        cone.append({"expiration": ch["expiration"], "dte": ch["dte"], "model": d.model, "implied": d.range(),
+                     "history": h.range() if h else None,
+                     "earnings_before": _earnings_before(e, ch["expiration"])})
+        if ch["expiration"] == exp:
+            chosen, chosen_hist, chain = d, h, ch
+    if chosen is None:
+        raise provider.DataUnavailable(f"no usable quotes for {exp}")
+
+    closes = _closes(ticker)
+    hv30 = vol.realized_vol(closes, 30)
+    recent = closes[-31:]
+    max_day = max((abs(b / a - 1) for a, b in zip(recent, recent[1:])), default=None)
+
+    lo, hi = chosen.quantile(0.002), chosen.quantile(0.998)
+    n = 60
+    edges = [lo + (hi - lo) * i / n for i in range(n + 1)]
+    bins = [{"from": round(p, 2), "to": round(q, 2),
+             "implied": round(chosen.prob_below(q) - chosen.prob_below(p), 5),
+             "history": round(chosen_hist.prob_below(q) - chosen_hist.prob_below(p), 5) if chosen_hist else None}
+            for p, q in zip(edges, edges[1:])]
+
+    listed = sorted({c["strike"] for c in chain["calls"] + chain["puts"]
+                     if chosen.quantile(0.02) <= c["strike"] <= chosen.quantile(0.98)})
+    step = max(1, -(-len(listed) // 15))
+    atm = min(range(len(listed)), key=lambda i: abs(listed[i] - spot)) if listed else 0
+    odds = [{"strike": k, "above": round(chosen.prob_above(k), 4),
+             "above_history": round(chosen_hist.prob_above(k), 4) if chosen_hist else None,
+             "touch": round(chosen.touch(k), 4)} for k in listed[atm % step::step]]
+    return {"ticker": ticker, "spot": spot, "expiration": exp, "dte": chain["dte"], "model": chosen.model,
+            "reprice_error_pct": round(chosen.reprice_error_pct, 3) if chosen.reprice_error_pct is not None else None,
+            "history_hv30": round(hv30, 4) if hv30 else None,
+            "history_max_day_pct": round(max_day * 100, 1) if max_day is not None else None,
+            "cone": cone, "bins": bins, "strikes": odds, "earnings": e,
+            "earnings_before_expiry": _earnings_before(e, exp), "source": a["source"], "as_of": chain["as_of"]}
+
+
+def calibration_report() -> dict:
+    """Hit rates of the past-movement model and of the logged option-implied forecasts."""
+    cached = db.cache_get("calibration", 3600)
+    if cached:
+        return cached["data"]
+    hist = {t: market.get_history(t, HISTORY_DAYS) for t in config.WATCHLIST}
+    closes = {t: [b["close"] for b in h["data"]] for t, h in hist.items()}
+    sources = {h["source"] for h in hist.values()}
+    dates = [b["date"] for h in hist.values() for b in h["data"]]
+    res = {"history_model": [calibration.history_model(closes, h) for h in CALIBRATION_HORIZONS],
+           "implied_model": calibration.score_log(forecast_log.rows(), {t: h["data"] for t, h in hist.items()},
+                                                  provider.now_ny().date()),
+           "from": min(dates), "to": max(dates),
+           "source": "mock" if "mock" in sources else sorted(sources)[0]}
+    if res["source"] != "mock":     # retry live data on the next call
+        db.cache_set("calibration", res, "derived")
+    return res
+
+
+def log_forecast(ticker: str) -> None:
+    """Keep today's option-implied ranges (first live reading of each session) to score after expiry."""
+    day = provider.now_ny().date().isoformat()
+    if not provider.is_market_open() or forecast_log.has(ticker, day):
+        return
+    a = options_chain.get_all_chains(ticker)
+    if a["source"] not in ("live", "cache"):
+        return
+    ranges = []
+    for ch in a["chains"]:
+        d = distribution.implied(ch, provider.years_to_expiry(ch["expiration"]))
+        if d:
+            ranges.append(dict(d.range(), expiration=ch["expiration"], model=d.model))
+    forecast_log.add(ticker, day, a["spot"], ranges)
 
 
 def watchlist_item(ticker: str) -> dict:
@@ -193,9 +298,12 @@ def strategies(ticker: str, expiration: Optional[str] = None) -> dict:
     v = volatility_summary(ticker, a)
     e = market.get_earnings(ticker)["data"]
     sent = news.ticker_sentiment(ticker)
+    T = provider.years_to_expiry(exp)
     res = strategy.recommend(chain, _closes(ticker), sent["score"], v["regime"], e["warning"],
-                             options_chain.atm_iv(chain))
-    res.update(ticker=ticker, spot=a["spot"], iv_rank=v["iv_rank"], earnings=e, source=a["source"],
+                             options_chain.atm_iv(chain), distribution.implied(chain, T),
+                             _hist_dist(ticker, a["spot"], T))
+    res.update(ticker=ticker, spot=a["spot"], iv_rank=v["iv_rank"], earnings=e,
+               earnings_before_expiry=_earnings_before(e, exp), source=a["source"],
                disclaimer="교육·연구용 모의 분석입니다. 투자 권유가 아니며 실제 매매 판단과 책임은 본인에게 있습니다.")
     return res
 
@@ -245,17 +353,23 @@ def simulate(ticker: str, legs: List[dict], spot: Optional[float], iv_shift: flo
     else:
         filled_sim = filled
     # Same reference IV as the strategy cards (ATM IV of the first expiration) so PoP/EV match
+    exp = strategy.first_expiration(filled)
+    T = provider.years_to_expiry(exp)
+    at = spot or live_spot
     try:
-        exp = strategy.first_expiration(filled)
-        ref_iv = options_chain.atm_iv(options_chain.get_chain(ticker, exp, live_spot))
+        chain = options_chain.get_chain(ticker, exp, live_spot)
+        ref_iv = options_chain.atm_iv(chain)
+        implied = distribution.implied(chain, T, iv_shift)
+        implied = implied.scaled(at) if implied else None
     except Exception:
-        ref_iv = None
+        ref_iv = implied = None
     if ref_iv and iv_shift:
         ref_iv = max(0.01, ref_iv + iv_shift)
-    a = strategy.analyze(filled_sim, spot or live_spot, ref_iv)
+    a = strategy.analyze(filled_sim, at, ref_iv, implied=implied, hist=_hist_dist(ticker, at, T))
     # the position was opened at today's prices; only the scenario IV changes
     a["net_cost"] = round(strategy.entry_cost(filled), 2)
-    return dict(a, ticker=ticker, legs=filled, live_spot=live_spot, iv_shift=iv_shift)
+    earnings = market.get_earnings(ticker)["data"]
+    return dict(a, ticker=ticker, legs=filled, earnings_before_expiry=_earnings_before(earnings, exp), live_spot=live_spot, iv_shift=iv_shift)
 
 
 # ---------- paper trading ----------

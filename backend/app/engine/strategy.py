@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Tuple
 from .. import config
 from ..data import provider
 from . import black_scholes as bs
+from . import distribution
 from . import plain_english
 
 MULT = 100
@@ -74,15 +75,34 @@ def _price_grid(spot: float, iv: float, days: float, points: int = 121) -> List[
     return [lo + (hi - lo) * i / (points - 1) for i in range(points)]
 
 
-def _lognormal_cdf(x: float, spot: float, iv: float, T: float) -> float:
-    if x <= 0:
-        return 0.0
-    mu = math.log(spot) + (config.RISK_FREE_RATE - 0.5 * iv * iv) * T
-    return bs.norm_cdf((math.log(x) - mu) / (iv * math.sqrt(max(T, 1e-6))))
+def leg_odds(legs: List[dict], expiration: str, implied: distribution.Dist,
+             hist: Optional[distribution.Dist]) -> List[dict]:
+    """In-the-money and touch probabilities for the option legs that expire at `expiration`."""
+    out = []
+    for l in legs:
+        if l["type"] == "stock" or l["expiration"] != expiration:
+            continue
+        k = l["strike"]
+        itm = lambda d: d.prob_above(k) if l["type"] == "call" else d.prob_below(k)
+        out.append({"type": l["type"], "side": l["side"], "strike": k, "itm": round(itm(implied), 4),
+                    "itm_history": round(itm(hist), 4) if hist else None, "touch": round(implied.touch(k), 4)})
+    return out
+
+
+def ev_signal(ev: float, cost: float, legs: List[dict], dist: distribution.Dist) -> str:
+    """"positive"/"negative" only when EV, net of interest on the money tied up, exceeds the model's own pricing
+    error on these option legs; otherwise "none"."""
+    if dist.reprice_error_pct is None:
+        return "none"
+    contracts = sum(l["quantity"] for l in legs if l["type"] != "stock")
+    noise = dist.reprice_error_pct / 100 * dist.spot * MULT * contracts
+    edge = ev - cost * (math.exp(config.RISK_FREE_RATE * dist.T) - 1)
+    return "none" if abs(edge) <= noise else "positive" if edge > 0 else "negative"
 
 
 def analyze(legs: List[dict], spot: float, ref_iv: Optional[float] = None, heatmap_cols: int = 8,
-            heatmap_rows: int = 21) -> dict:
+            heatmap_rows: int = 21, implied: Optional[distribution.Dist] = None,
+            hist: Optional[distribution.Dist] = None) -> dict:
     now = provider.now_utc()
     exp = first_expiration(legs)
     exp_dt = provider.expiry_datetime(exp)
@@ -116,26 +136,16 @@ def analyze(legs: List[dict], spot: float, ref_iv: Optional[float] = None, heatm
     if not unlimited_loss:
         max_loss = min(max_loss, far_hi)
 
-    # Probability of profit & expected value under a lognormal terminal distribution
-    fine = _price_grid(spot, iv, days, points=601)
-    lo_edge, hi_edge = fine[0], fine[-1]
-    pop, ev = 0.0, 0.0
-    prev_cdf = _lognormal_cdf(lo_edge, spot, iv, T)
-    pop += prev_cdf if pnl(legs, lo_edge, exp_dt) > 0 else 0.0
-    ev += prev_cdf * pnl(legs, lo_edge * 0.9, exp_dt)
-    for i in range(1, len(fine)):
-        cdf = _lognormal_cdf(fine[i], spot, iv, T)
-        mass = cdf - prev_cdf
-        mid = 0.5 * (fine[i - 1] + fine[i])
-        p = pnl(legs, mid, exp_dt)
-        if p > 0:
-            pop += mass
-        ev += mass * p
-        prev_cdf = cdf
-    tail = 1 - prev_cdf
-    p_tail = pnl(legs, hi_edge * 1.1, exp_dt)
-    pop += tail if p_tail > 0 else 0.0
-    ev += tail * p_tail
+    # Probability of profit & expected value from the distribution at expiry
+    flat = distribution.lognormal(spot, iv, T)
+    main = implied or flat
+
+    def at_expiry(s: float) -> float:
+        return pnl(legs, s, exp_dt)
+
+    pop, ev = main.profit(at_expiry)
+    pop_flat = flat.profit(at_expiry)[0] if main is not flat else pop
+    pop_hist, ev_hist = hist.profit(at_expiry) if hist else (None, None)
 
     # Heatmap: price rows x date columns
     cols = max(2, heatmap_cols)
@@ -158,6 +168,12 @@ def analyze(legs: List[dict], spot: float, ref_iv: Optional[float] = None, heatm
         "breakevens": breakevens,
         "probability_of_profit": round(pop, 4),
         "expected_value": round(ev, 2),
+        "expected_value_signal": ev_signal(ev, cost, legs, main),
+        "probability_model": main.model,
+        "probability_flat": round(pop_flat, 4),
+        "probability_history": None if pop_hist is None else round(pop_hist, 4),
+        "expected_value_history": None if ev_hist is None else round(ev_hist, 2),
+        "leg_odds": leg_odds(legs, exp, main, hist),
         "greeks": greeks,
         "greeks_explained": plain_english.greeks_explained(greeks),
         "curve": [{"price": round(s, 2), "pnl_expiry": round(a, 2), "pnl_today": round(t, 2)}
@@ -342,7 +358,7 @@ def score_strategy(key: str, analysis: dict, view: dict, iv_regime: str, earning
     if analysis["max_loss"] is None:
         s -= 10
         reasons.append("최대 손실이 무제한 → 초보자에게 위험")
-    if analysis["expected_value"] > 0:
+    if analysis["expected_value_signal"] == "positive":
         s += 5
     return int(max(1, min(99, round(s)))), reasons
 
@@ -366,11 +382,12 @@ def scenarios(key: str, analysis: dict) -> dict:
 
 
 def recommend(chain: dict, closes: List[float], news_sentiment: Optional[float], iv_regime: str,
-              earnings_warning: bool, ref_iv: Optional[float] = None) -> dict:
+              earnings_warning: bool, ref_iv: Optional[float] = None,
+              implied: Optional[distribution.Dist] = None, hist: Optional[distribution.Dist] = None) -> dict:
     view = market_view(closes, news_sentiment)
     cards = []
     for key, (legs, meta) in build_candidates(chain).items():
-        a = analyze(legs, chain["spot"], ref_iv, heatmap_cols=6, heatmap_rows=15)
+        a = analyze(legs, chain["spot"], ref_iv, heatmap_cols=6, heatmap_rows=15, implied=implied, hist=hist)
         score, reasons = score_strategy(key, a, view, iv_regime, earnings_warning)
         prof = PROFILES[key]
         cards.append({
@@ -378,7 +395,9 @@ def recommend(chain: dict, closes: List[float], news_sentiment: Optional[float],
             "score": score, "reasons": reasons, "legs": legs, "meta": meta,
             "metrics": {k: a[k] for k in ("net_cost", "cost_type", "max_profit", "max_loss", "unlimited_profit",
                                           "unlimited_loss", "breakevens", "probability_of_profit",
-                                          "expected_value", "greeks", "greeks_explained", "days_to_expiry")},
+                                          "expected_value", "greeks", "greeks_explained", "days_to_expiry",
+                                          "expected_value_signal", "probability_model", "probability_flat", "probability_history",
+                                          "expected_value_history", "leg_odds")},
             "curve": a["curve"][::4],
             "scenarios": scenarios(key, a),
         })

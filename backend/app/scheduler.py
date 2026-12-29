@@ -15,6 +15,7 @@ def warm_market_cache() -> None:
     for t in config.WATCHLIST:
         try:
             services.watchlist_item(t)
+            services.log_forecast(t)
             time.sleep(1.0)  # be gentle with free endpoints
         except Exception as exc:
             log.warning("cache warm-up failed for %s: %s", t, exc)

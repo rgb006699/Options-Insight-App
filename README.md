@@ -65,6 +65,8 @@ backend/app/
     black_scholes.py   price, Greeks, implied vol, probabilities
     gex.py             GEX by strike, call wall, put wall, gamma flip
     volatility.py      HV, IV rank estimate, expected move
+    distribution.py    price distribution from the volatility smile or past movement: PoP, EV, touch odds
+    calibration.py     hit rates of past forecasts
     flow.py            unusual activity (Vol/OI ≥ 2), put/call ratios and history
     strategy.py        strategy builder, P&L curve + heatmap, PoP/EV, scoring
     plain_english.py   Korean explanations of the Greeks, IV and expected move
@@ -79,6 +81,8 @@ backend/app/
 
 ### Known limits of free data
 - **IV Rank / Percentile** are estimates. There is no free IV history, so the current IV is ranked against a year of rolling realized volatility × 1.1.
+- **Probabilities** come from option quotes (risk-neutral), not from a view on direction. The past-movement version assumes the last 30 days' volatility continues and knows nothing about earnings.
+- **Option-implied hit rates** need a history no free source has. The API logs each ticker's ranges once per trading day while it runs during market hours, and scores them after expiry.
 - **Flow direction** is unknown. Free chains do not say whether a trade was bought or sold, so `bias` assumes calls are bullish and puts are bearish.
 - **GEX** uses the standard public-tool assumption: dealers are long calls and short puts.
 - **After hours** bid/ask are 0. `mark` then falls back to the last price, then to the Black-Scholes value (`mark_source` says which).

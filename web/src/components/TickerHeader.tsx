@@ -60,7 +60,7 @@ export default function TickerHeader({ ov, emIndex, onEmIndex }: {
           sub={v.iv_hv_ratio != null ? `IV/HV ${v.iv_hv_ratio.toFixed(2)}배` : undefined} />
         <div className="min-w-0 xl:col-span-2">
           <div className="flex items-center gap-1.5 text-[11px] text-muted">
-            <Term tip="예상 변동폭: 옵션 가격이 암시하는 만기까지의 ±1 표준편차 범위. 약 68% 확률로 이 안에서 마감합니다.">
+            <Term tip="예상 변동폭: 옵션 가격이 암시하는 만기 68% 범위입니다. ± 값은 범위 폭의 절반이며, 위아래가 똑같지 않을 수 있습니다.">
               예상 변동폭
             </Term>
             <div className="flex gap-0.5">

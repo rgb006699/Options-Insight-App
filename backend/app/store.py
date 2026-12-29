@@ -1,6 +1,6 @@
-"""Where paper-trading positions live: Turso (hosted SQLite, over its HTTP API) when configured, else local SQLite.
+"""Where paper-trading positions and logged forecasts live: Turso (hosted SQLite, over its HTTP API) when configured, else local SQLite.
 
-Hosted free tiers wipe the local disk on restart, so positions — the only data that can't be refetched —
+Hosted free tiers wipe the local disk on restart, so positions and logged forecasts — data that can't be refetched —
 go to Turso there. Everything else (cache, news) stays in the local SQLite file.
 """
 import threading
@@ -24,6 +24,14 @@ POSITIONS_SCHEMA = """CREATE TABLE IF NOT EXISTS positions (
     opened_at TEXT NOT NULL,
     closed_at TEXT,
     close_value REAL
+)"""
+
+FORECAST_SCHEMA = """CREATE TABLE IF NOT EXISTS forecast_log (
+    ticker TEXT NOT NULL,
+    day TEXT NOT NULL,
+    spot REAL NOT NULL,
+    ranges TEXT NOT NULL,
+    PRIMARY KEY (ticker, day)
 )"""
 
 
@@ -109,4 +117,5 @@ def _ensure_turso_schema() -> None:
     with _lock:
         if not _schema_ready:
             _turso(POSITIONS_SCHEMA, ())
+            _turso(FORECAST_SCHEMA, ())
             _schema_ready = True

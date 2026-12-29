@@ -7,7 +7,7 @@ import {
 } from "recharts";
 import { api, ApiError, useChain, useExpirations } from "@/lib/api";
 import type { CurvePoint, Leg, LegType, OptionContract, Side, SimulateResponse } from "@/lib/types";
-import { compactMoney, money, price, shortDate, signTone } from "@/lib/format";
+import { compactMoney, decPct, money, price, shortDate, signTone } from "@/lib/format";
 import { cx, ErrorBox, Gauge, Panel, Skeleton, Term } from "./ui";
 
 export interface Preset { name: string; legs: Leg[] }
@@ -22,7 +22,9 @@ const strip = (l: EditLeg) => {
   return rest;
 };
 
-export default function Simulator({ ticker, spot, preset }: { ticker: string; spot: number; preset: Preset | null }) {
+export default function Simulator({ ticker, spot, preset, onBreakevens }: {
+  ticker: string; spot: number; preset: Preset | null; onBreakevens: (prices: number[]) => void;
+}) {
   const { data: exps } = useExpirations(ticker);
   const defaultExp = useMemo(() => {
     const list = exps?.expirations ?? [];
@@ -48,6 +50,9 @@ export default function Simulator({ ticker, spot, preset }: { ticker: string; sp
   const [busy, setBusy] = useState(false);
   const active = legs.length > 0 && legs.some((l) => l.type !== "stock");
   const result = active ? response : null;
+
+  // The price chart marks these prices next to the forecast range
+  useEffect(() => onBreakevens(result?.breakevens ?? []), [result, onBreakevens]);
 
   // Debounced simulation request
   const reqId = useRef(0);
@@ -124,6 +129,7 @@ export default function Simulator({ ticker, spot, preset }: { ticker: string; sp
         {result && (
           <>
             <Metrics r={result} />
+            <OddsTable r={result} />
 
             <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
               <Slider label="시나리오 주가" tip="만기 전에 주가가 이 가격이 되면 손익이 얼마인지 아래에 표시합니다."
@@ -245,16 +251,50 @@ function LegRow({ ticker, leg, expirations, onChange, onRemove }: {
 function Metrics({ r }: { r: SimulateResponse }) {
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-      <Gauge value={r.probability_of_profit} label="승률 (PoP)" />
+      <Gauge value={r.probability_of_profit} label="승률 (옵션)" />
+      <MetricItem label="승률 (과거)" value={decPct(r.probability_history, 0)}
+        tip="최근 30일 실제 변동성이 만기까지 이어진다고 볼 때의 승률입니다. 옵션 기준과 차이가 크면 결과가 그만큼 불확실합니다."
+        sub={r.expected_value_history != null ? `기대값 ${money(r.expected_value_history, { sign: true })}` : undefined} />
       <MetricItem label={r.cost_type === "credit" ? "받는 프리미엄" : "지불 비용"} value={money(Math.abs(r.net_cost))}
         tip={r.cost_type === "credit" ? "포지션을 열 때 받는 돈(크레딧)" : "포지션을 열 때 내는 돈(데빗)"} />
       <MetricItem label="최대 수익" value={r.unlimited_profit ? "무제한" : money(r.max_profit)} tone="text-bull" />
       <MetricItem label="최대 손실" value={r.unlimited_loss ? "무제한" : money(r.max_loss)} tone="text-bear"
         tip={r.unlimited_loss ? "가격이 크게 움직이면 손실이 계속 커질 수 있습니다. 초보자에게 위험합니다." : undefined} />
       <MetricItem label="기대값 (EV)" value={money(r.expected_value, { sign: true })} tone={signTone(r.expected_value)}
-        tip="확률분포로 가중한 만기 평균 손익" />
+        tip="옵션 가격이 암시하는 확률로 가중한 만기 평균 손익. 옵션이 공정 가격이면 0에 가깝고, 수수료와 호가 차이는 빠져 있습니다." />
       <MetricItem label="손익분기" value={r.breakevens.map((b) => price(b)).join(" / ") || "—"} />
       <MetricItem label="만기까지" value={`${r.days_to_expiry.toFixed(1)}일`} sub={r.expiration} />
+    </div>
+  );
+}
+
+/** Odds for each option leg; the two estimates are side by side so a disagreement is visible. */
+function OddsTable({ r }: { r: SimulateResponse }) {
+  return (
+    <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+      <table className="num w-full text-[12px]">
+        <thead className="text-left text-[11px] text-muted">
+          <tr>
+            <th className="px-3 py-1.5 font-normal">옵션</th>
+            <th className="px-3 py-1.5 text-right font-normal"><Term tip="만기에 이 옵션이 행사 가치가 있는 상태로 끝날 확률 (옵션 가격 기준)">만기 내가격 · 옵션</Term></th>
+            <th className="px-3 py-1.5 text-right font-normal">만기 내가격 · 과거</th>
+            <th className="px-3 py-1.5 text-right font-normal"><Term tip="만기 전에 한 번이라도 주가가 행사가에 닿을 확률의 근사값. 만기 내가격 확률보다 항상 크거나 같습니다.">중간 도달</Term></th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.leg_odds.map((o, i) => (
+            <tr key={i} className="border-t border-line">
+              <td className="px-3 py-1.5">{o.side === "long" ? "매수" : "매도"} ${o.strike} {o.type === "call" ? "콜" : "풋"}</td>
+              <td className="px-3 py-1.5 text-right">{decPct(o.itm)}</td>
+              <td className="px-3 py-1.5 text-right text-fg-soft">{decPct(o.itm_history)}</td>
+              <td className="px-3 py-1.5 text-right">{decPct(o.touch)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {r.earnings_before_expiry && (
+        <p className="border-t border-line px-3 py-1.5 text-[11.5px] text-warn">⚠ 만기 전에 실적 발표가 있습니다. 과거 기준 확률에는 이 영향이 들어 있지 않습니다.</p>
+      )}
     </div>
   );
 }
