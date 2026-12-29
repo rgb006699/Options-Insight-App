@@ -77,6 +77,16 @@ def gex(ticker: str):
     return _call(services.gex_detail, _ticker(ticker))
 
 
+@router.get("/tickers/{ticker}/forecast")
+def forecast(ticker: str, expiration: Optional[str] = None):
+    return _call(services.forecast, _ticker(ticker), expiration)
+
+
+@router.get("/calibration")
+def calibration():
+    return _call(services.calibration_report)
+
+
 @router.get("/tickers/{ticker}/flow")
 def ticker_flow(ticker: str):
     return _call(services.flow_detail, _ticker(ticker))

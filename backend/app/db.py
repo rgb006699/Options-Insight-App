@@ -43,6 +43,13 @@ CREATE TABLE IF NOT EXISTS positions (
     closed_at TEXT,
     close_value REAL
 );
+CREATE TABLE IF NOT EXISTS forecast_log (
+    ticker TEXT NOT NULL,
+    day TEXT NOT NULL,
+    spot REAL NOT NULL,
+    ranges TEXT NOT NULL,
+    PRIMARY KEY (ticker, day)
+);
 """
 
 
