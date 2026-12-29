@@ -9,6 +9,7 @@ final class TickerDetailViewModel {
     var gex: GexResponse?
     var strategies: StrategiesResponse?
     var flow: FlowResponse?
+    var signals: SignalsResponse?
     var error: String?
 
     init(ticker: String) { self.ticker = ticker }
@@ -20,7 +21,8 @@ final class TickerDetailViewModel {
         async let c: Void = run { self.gex = try await APIClient.shared.gex(self.ticker) }
         async let d: Void = run { self.strategies = try await APIClient.shared.strategies(self.ticker) }
         async let e: Void = run { self.flow = try await APIClient.shared.flow(self.ticker) }
-        _ = await (a, b, c, d, e)
+        async let f: Void = run { self.signals = try await APIClient.shared.signals() }
+        _ = await (a, b, c, d, e, f)
     }
 
     private func run(_ work: @MainActor () async throws -> Void) async {
@@ -43,6 +45,9 @@ struct TickerDetailView: View {
                     ErrorBanner(message: error) { vm.error = nil; Task { await vm.load() } }
                 }
                 if let o = vm.overview { HeaderCard(o: o) } else { LoadingCard(height: 150) }
+                if let r = vm.signals, let s = r.tickers.first(where: { $0.ticker == vm.ticker }) {
+                    TickerSignalCard(signal: s, record: r.record)
+                }
                 if let h = vm.history {
                     PriceChartCard(history: h, overview: vm.overview, gex: vm.gex)
                 } else { LoadingCard(height: 260) }

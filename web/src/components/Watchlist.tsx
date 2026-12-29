@@ -1,12 +1,13 @@
 "use client";
 
-import { useHealth, useWatchlist } from "@/lib/api";
+import { useHealth, useSignals, useWatchlist } from "@/lib/api";
 import { decPct, directionKo, directionTone, pct, price, regimeKo, regimeTone, signTone } from "@/lib/format";
 import { Badge, cx, ErrorBox, Skeleton, SourceBadge } from "./ui";
 
 export default function Watchlist({ selected, onSelect }: { selected: string; onSelect: (t: string) => void }) {
   const { data, error, mutate, isLoading } = useWatchlist();
   const { data: health } = useHealth();
+  const { data: signals } = useSignals();
 
   return (
     <aside className="flex h-full min-h-0 flex-col rounded-xl border border-line bg-panel">
@@ -31,6 +32,7 @@ export default function Watchlist({ selected, onSelect }: { selected: string; on
         <ul className="space-y-1">
           {data?.items.map((it) => {
             const active = it.ticker === selected;
+            const sig = signals?.tickers.find((s) => s.ticker === it.ticker);
             return (
               <li key={it.ticker}>
                 <button onClick={() => onSelect(it.ticker)} aria-current={active}
@@ -62,6 +64,16 @@ export default function Watchlist({ selected, onSelect }: { selected: string; on
                       {pct(it.change_pct)}
                     </span>
                   </div>
+                  {sig?.call_pct != null && (
+                    <div className="mt-1.5 flex items-center gap-2 text-[11px]" title="콜·풋 신호 종합 (수익 확률 아님)">
+                      <span className="num w-12 text-bull">콜 {sig.call_pct}</span>
+                      <span className="flex h-1.5 flex-1 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+                        <span className="bg-bull" style={{ width: `${sig.call_pct}%` }} />
+                        <span className="flex-1 bg-bear" />
+                      </span>
+                      <span className="num w-12 text-right text-bear">풋 {sig.put_pct}</span>
+                    </div>
+                  )}
                 </button>
               </li>
             );

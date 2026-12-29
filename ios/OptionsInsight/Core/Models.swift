@@ -426,6 +426,43 @@ nonisolated struct CallPutTotal: Codable, Hashable, Sendable {
     let explained: String?
 }
 
+/// How far the signals lean to each side (sums to 100). Not a probability of profit.
+nonisolated struct CallPutSplit: Codable, Hashable, Sendable {
+    let callPct, putPct: Int?
+    let verdict: Direction
+}
+nonisolated struct TradeSignal: Codable, Hashable, Identifiable, Sendable {
+    var id: String { key }
+    let key, label, detail: String
+    let score, weight: Double
+    let lean: Direction
+}
+nonisolated struct TickerSignal: Codable, Hashable, Identifiable, Sendable {
+    var id: String { ticker }
+    let ticker: String
+    let callPct, putPct: Int?
+    let verdict: Direction
+    let signals: [TradeSignal]
+    let chartLean: Direction?
+    let earningsWarning: Bool
+    let earningsDays: Int?
+    let source: DataSource
+    var split: CallPutSplit { CallPutSplit(callPct: callPct, putPct: putPct, verdict: verdict) }
+}
+nonisolated struct SignalRecord: Codable, Hashable, Sendable {
+    struct Group: Codable, Hashable, Sendable { let n: Int; let upPct: Double }
+    let horizon, n: Int
+    let baseUpPct: Double?
+    let byLean: [String: Group]
+}
+nonisolated struct SignalsResponse: Codable, Hashable, Sendable {
+    let overall: CallPutSplit
+    let tickers: [TickerSignal]
+    let record: SignalRecord
+    let source: DataSource
+    let note: String
+}
+
 nonisolated struct CallPutResponse: Codable, Hashable, Sendable {
     let sessionDate: String
     let marketOpen: Bool

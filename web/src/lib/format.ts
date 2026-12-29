@@ -38,6 +38,7 @@ export const directionTone: Record<Direction, string> = {
   bearish: "bg-bear/15 text-bear ring-bear/30",
   neutral: "bg-warn/15 text-warn ring-warn/30",
 };
+export const sideKo: Record<Direction, string> = { bullish: "콜 우세", bearish: "풋 우세", neutral: "비슷함" };
 export const directionKo: Record<Direction, string> = { bullish: "강세", bearish: "약세", neutral: "중립" };
 
 export const ivImpactKo: Record<IvImpact, string> = { expand: "IV↑ 확대", contract: "IV↓ 축소", neutral: "IV 영향 적음" };

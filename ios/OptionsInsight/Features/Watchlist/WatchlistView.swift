@@ -5,6 +5,7 @@ final class WatchlistViewModel {
     var items: [WatchlistItem] = []
     var marketOpen: Bool?
     var callPut: CallPutResponse?
+    var signals: SignalsResponse?
     var error: String?
     var loading = false
 
@@ -15,9 +16,11 @@ final class WatchlistViewModel {
             async let list = APIClient.shared.watchlist()
             async let health = APIClient.shared.health()
             async let mix = APIClient.shared.callPut(top: 10)
+            async let sig = APIClient.shared.signals()
             items = try await list.items
             marketOpen = try? await health.marketOpen
             if let m = try? await mix { callPut = m }
+            if let s = try? await sig { signals = s }
             error = nil
         } catch is CancellationError {
         } catch {
@@ -39,13 +42,16 @@ struct WatchlistView: View {
                 if vm.items.isEmpty && vm.loading {
                     ForEach(0..<6, id: \.self) { _ in LoadingCard(height: 64).listRowBackground(Color.clear) }
                 }
+                if let s = vm.signals {
+                    SignalSummaryCard(data: s).listRowBackground(Theme.panel)
+                }
                 if let cp = vm.callPut {
                     NavigationLink(value: CallPutRoute()) { CallPutSummaryCard(data: cp) }
                         .listRowBackground(Theme.panel)
                 }
                 ForEach(vm.items) { item in
                     NavigationLink(value: item.ticker) {
-                        WatchlistRow(item: item)
+                        WatchlistRow(item: item, signal: vm.signals?.tickers.first { $0.ticker == item.ticker })
                     }
                     .listRowBackground(Theme.panel)
                 }
@@ -81,6 +87,7 @@ struct WatchlistView: View {
 
 struct WatchlistRow: View {
     let item: WatchlistItem
+    var signal: TickerSignal?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -100,6 +107,7 @@ struct WatchlistRow: View {
                 Spacer(minLength: 4)
                 Text(Fmt.pct(item.changePct)).font(.num(13, .semibold)).foregroundStyle(signColor(item.changePct))
             }
+            if let s = signal { MiniSplit(split: s.split) }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)

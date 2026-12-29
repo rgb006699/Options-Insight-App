@@ -348,6 +348,29 @@ export interface TickerCallPut {
   source: DataSource;
 }
 
+/** How far the signals lean to each side (sums to 100). Not a probability of profit. */
+export interface CallPutSplit { call_pct: number | null; put_pct: number | null; verdict: Direction }
+
+export interface Signal {
+  key: "trend" | "macd" | "rsi" | "volume" | "premium" | "unusual" | "gamma" | "news";
+  label: string; score: number; lean: Direction; detail: string; weight: number;
+}
+
+export interface TickerSignal extends CallPutSplit {
+  ticker: string; signals: Signal[]; chart_lean: Direction | null;
+  earnings_warning: boolean; earnings_days: number | null; source: DataSource;
+}
+
+export interface SignalsResponse {
+  overall: CallPutSplit;
+  tickers: TickerSignal[];
+  record: {
+    horizon: number; n: number; base_up_pct: number | null;
+    by_lean: Partial<Record<Direction, { n: number; up_pct: number }>>;
+  };
+  source: DataSource; note: string;
+}
+
 export interface CallPutResponse {
   session_date: string; market_open: boolean;
   total: {

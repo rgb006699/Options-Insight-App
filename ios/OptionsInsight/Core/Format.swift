@@ -89,6 +89,7 @@ nonisolated enum Fmt {
 
 extension Direction {
     var ko: String { [.bullish: "강세", .bearish: "약세", .neutral: "중립"][self]! }
+    var sideKo: String { [.bullish: "콜 우세", .bearish: "풋 우세", .neutral: "비슷함"][self]! }
     var color: Color { [.bullish: Theme.bull, .bearish: Theme.bear, .neutral: Theme.warn][self]! }
 }
 
