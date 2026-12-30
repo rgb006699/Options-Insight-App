@@ -11,7 +11,7 @@ struct SimulatorView: View {
     @State private var savedToast = false
     @State private var showHeatmap = false
 
-    private let tickers = ["SPY", "NVDA", "AAPL", "AMZN", "SPCX", "MSFT", "AMD", "META", "ORCL", "NFLX"]
+    private let tickers = APIClient.tickers
     private var loadKey: String { "\(app.simulatorTicker)|\(app.preset?.id.uuidString ?? "")" }
 
     var body: some View {

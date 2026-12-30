@@ -26,6 +26,8 @@ MACRO_QUERIES = {
 
 TICKER_QUERIES = {
     "SPY": "S&P 500 stock market",
+    "QQQ": "Nasdaq 100 stock market",
+    "IWM": "Russell 2000 small cap stocks",
     "SPCX": "SpaceX stock SPCX",
 }
 
@@ -142,7 +144,7 @@ def collect_all(tickers: List[str]) -> Dict[str, object]:
             q = TICKER_QUERIES.get(t, f"{config.COMPANY_NAMES.get(t, t)} stock {t}")
             run("google_news", google_news, client, q, t, "ticker")
             run("finviz", finviz, client, t)
-            if t != "SPY":
+            if t not in config.ETFS:
                 run("sec_edgar", sec_filings, client, t)
             run("finnhub", finnhub, client, t)
         for _, q in MACRO_QUERIES.items():

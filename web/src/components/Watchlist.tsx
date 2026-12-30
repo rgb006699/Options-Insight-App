@@ -23,12 +23,12 @@ export default function Watchlist({ selected, onSelect }: { selected: string; on
             </Badge>
           )}
         </div>
-        <p className="mt-1 text-[11px] text-muted">관심종목 10 · 60초마다 갱신</p>
+        <p className="mt-1 text-[11px] text-muted">관심종목{data ? ` ${data.items.length}` : ""} · 60초마다 갱신</p>
       </header>
 
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-2">
         {error && <div className="p-2"><ErrorBox error={error} onRetry={() => mutate()} /></div>}
-        {isLoading && !data && Array.from({ length: 10 }).map((_, i) => <Skeleton key={i} className="mb-1.5 h-[74px]" />)}
+        {isLoading && !data && Array.from({ length: 14 }).map((_, i) => <Skeleton key={i} className="mb-1.5 h-[74px]" />)}
         <ul className="space-y-1">
           {data?.items.map((it) => {
             const active = it.ticker === selected;

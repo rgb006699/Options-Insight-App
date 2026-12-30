@@ -48,7 +48,7 @@ final class NewsViewModel {
 
 struct NewsView: View {
     @State private var vm = NewsViewModel()
-    private let tickers = ["SPY", "NVDA", "AAPL", "AMZN", "SPCX", "MSFT", "AMD", "META", "ORCL", "NFLX"]
+    private let tickers = APIClient.tickers
 
     var body: some View {
         NavigationStack {

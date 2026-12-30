@@ -167,7 +167,8 @@ HIGH_IMPACT = ["earnings", "guidance", "fomc", "federal reserve", "cpi", "sec", 
                "downgrade", "upgrade", "launch", "tariff", "export"]
 
 TICKER_KO = {"SPY": "S&P 500", "NVDA": "엔비디아", "AAPL": "애플", "AMZN": "아마존", "SPCX": "스페이스X",
-             "MSFT": "마이크로소프트", "AMD": "AMD", "META": "메타", "ORCL": "오라클", "NFLX": "넷플릭스"}
+             "MSFT": "마이크로소프트", "AMD": "AMD", "META": "메타", "ORCL": "오라클", "NFLX": "넷플릭스",
+             "QQQ": "나스닥 100", "IWM": "미국 소형주", "MU": "마이크론", "TSLA": "테슬라"}
 
 
 def _hits(text: str, lexicon: Dict[str, float]) -> List[str]:

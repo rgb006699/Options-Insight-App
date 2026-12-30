@@ -19,7 +19,7 @@ Open http://localhost:3000. If the API is elsewhere, set `NEXT_PUBLIC_API_BASE` 
 
 | Column | Component | What it shows |
 |---|---|---|
-| Left | `Watchlist` | 10 tickers: price, change, IV regime + IV Rank, AI news sentiment, earnings D-day (amber ⚠ within 7 days) |
+| Left | `Watchlist` | 14 tickers: price, change, IV regime + IV Rank, AI news sentiment, earnings D-day (amber ⚠ within 7 days) |
 | Center | `TickerHeader` | Price, ATM IV, IV Rank, HV30, expected move per expiration, put/call ratio, net GEX, earnings warning |
 | | `PriceGexChart` | Price chart with call wall / put wall / gamma flip lines and the expected-move band, plus GEX by strike on the same price scale |
 | | `StrategyPanel` | Scored strategy cards with max profit/loss, win probability, EV, break-evens, reasons, entry/exit scenarios |

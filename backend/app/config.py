@@ -24,7 +24,9 @@ def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
-WATCHLIST = ["SPY", "NVDA", "AAPL", "AMZN", "SPCX", "MSFT", "AMD", "META", "ORCL", "NFLX"]
+WATCHLIST = ["SPY", "NVDA", "AAPL", "AMZN", "SPCX", "MSFT", "AMD", "META", "ORCL", "NFLX",
+             "QQQ", "IWM", "MU", "TSLA"]
+ETFS = {"SPY", "QQQ", "IWM"}   # no earnings reports or 8-K filings
 
 COMPANY_NAMES = {
     "SPY": "SPDR S&P 500 ETF",
@@ -37,6 +39,10 @@ COMPANY_NAMES = {
     "META": "Meta Platforms",
     "ORCL": "Oracle",
     "NFLX": "Netflix",
+    "QQQ": "Nasdaq-100 ETF",
+    "IWM": "iShares Russell 2000 ETF",
+    "MU": "Micron Technology",
+    "TSLA": "Tesla",
 }
 
 # auto = try live (yfinance) and fall back to mock on failure; live = never mock; mock = offline only

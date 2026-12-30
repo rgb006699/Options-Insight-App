@@ -1,6 +1,6 @@
 # Options Insight
 
-A personal US stock and options analysis tool for 10 tickers (SPY, NVDA, AAPL, AMZN, SPCX, MSFT, AMD, META, ORCL, NFLX).
+A personal US stock and options analysis tool for 14 tickers (SPY, NVDA, AAPL, AMZN, SPCX, MSFT, AMD, META, ORCL, NFLX, QQQ, IWM, MU, TSLA).
 It costs $0 to run: free data sources, our own Black-Scholes and GEX calculations, and local or free-tier AI.
 
 > For learning and research only. This is not investment advice. Paper trading only, and no real orders are placed.
