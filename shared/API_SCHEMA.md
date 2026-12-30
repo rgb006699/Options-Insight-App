@@ -88,7 +88,7 @@ interface HealthResponse {
   ai_engines: { ollama: "available" | "unavailable"; gemini: "configured" | "no_api_key";
                 finbert: "enabled" | "disabled"; keyword: "available" };
   news_last_run: NewsRun;
-  watchlist: string[];        // ["SPY","NVDA","AAPL","AMZN","SPCX","MSFT","AMD","META","ORCL","NFLX"]
+  watchlist: string[];        // ["SPY","NVDA","AAPL","AMZN","SPCX","MSFT","AMD","META","ORCL","NFLX","QQQ","IWM","MU","TSLA"]
 }
 interface NewsRun {
   started_at: string | null; finished_at: string | null;
@@ -103,7 +103,7 @@ interface NewsRun {
 Left column of the web dashboard and the iOS watchlist tab. Cached 15 minutes per ticker.
 
 ```ts
-interface WatchlistResponse { items: WatchlistItem[] }  // always the 10 tickers, fixed order
+interface WatchlistResponse { items: WatchlistItem[] }  // always the 14 tickers, fixed order
 interface WatchlistItem {
   ticker: string; name: string;
   price: number; change: number; change_pct: number;
@@ -290,7 +290,7 @@ interface UnusualTrade {
 Filter: `volume >= 500`, `volume / open_interest >= 2.0`, strike within ±30% of spot and `|delta| < 0.95` (deep ITM stock-replacement trades are excluded).
 
 ## GET `/flow/unusual?limit=50`
-Right-column feed across all 10 tickers.
+Right-column feed across all 14 tickers.
 
 ```ts
 interface UnusualFeedResponse {

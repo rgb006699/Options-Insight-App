@@ -24,11 +24,15 @@ PROFILES: Dict[str, Dict[str, float]] = {
     "META": {"price": 680.0, "iv": 0.36, "step": 5},
     "ORCL": {"price": 238.0, "iv": 0.48, "step": 2.5},
     "NFLX": {"price": 108.0, "iv": 0.38, "step": 1},
+    "QQQ": {"price": 675.0, "iv": 0.20, "step": 5},
+    "IWM": {"price": 267.0, "iv": 0.22, "step": 2.5},
+    "MU": {"price": 712.0, "iv": 0.65, "step": 10},
+    "TSLA": {"price": 384.0, "iv": 0.50, "step": 5},
 }
 
 # Days from today until the next (synthetic) earnings date; ORCL is inside the D-7 window on purpose.
 EARNINGS_OFFSETS = {"NVDA": 79, "AAPL": 52, "AMZN": 54, "SPCX": 33, "MSFT": 50, "AMD": 57,
-                    "META": 51, "ORCL": 4, "NFLX": 38}
+                    "META": 51, "ORCL": 4, "NFLX": 38, "MU": 85, "TSLA": 29}
 
 
 def _rng(*parts) -> random.Random:

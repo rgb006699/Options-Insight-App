@@ -2,7 +2,7 @@ def test_health(client):
     r = client.get("/api/v1/health")
     assert r.status_code == 200
     body = r.json()
-    assert body["data_mode"] == "mock" and len(body["watchlist"]) == 10
+    assert body["data_mode"] == "mock" and len(body["watchlist"]) == 14
 
 
 def test_watchlist(client):
@@ -15,7 +15,7 @@ def test_watchlist(client):
 
 
 def test_unknown_ticker_404(client):
-    assert client.get("/api/v1/tickers/TSLA/overview").status_code == 404
+    assert client.get("/api/v1/tickers/ZZZZ/overview").status_code == 404
 
 
 def test_overview_chain_gex_flow(client):
@@ -35,7 +35,7 @@ def test_overview_chain_gex_flow(client):
 def test_call_put_today(client):
     body = client.get("/api/v1/flow/call-put?top=5").json()
     t = body["total"]
-    assert len(body["tickers"]) == 10
+    assert len(body["tickers"]) == 14
     assert t["call_volume"] == sum(r["call_volume"] for r in body["tickers"])
     assert abs(t["call_pct"] + t["put_pct"] - 100) < 0.2
     for r in body["tickers"]:
@@ -104,3 +104,12 @@ def test_news_job_mock(client):
     assert body["items"] and len(body["items"][0]["analysis"]["summary_ko"]) == 3
     macro = client.get("/api/v1/news?category=macro").json()["items"]
     assert macro and all(i["ticker"] is None for i in macro)
+
+
+def test_every_watchlist_ticker_is_fully_configured():
+    from app import config
+    from app.data import mock
+    from app.news import analyzer
+    for t in config.WATCHLIST:
+        assert t in config.COMPANY_NAMES and t in mock.PROFILES and t in analyzer.TICKER_KO
+        assert (t in mock.EARNINGS_OFFSETS) != (t in config.ETFS)

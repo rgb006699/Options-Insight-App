@@ -9,6 +9,9 @@ struct APIError: LocalizedError, Sendable {
 /// Thin async client for the backend REST API (see /shared/API_SCHEMA.md).
 final class APIClient {
     static let shared = APIClient()
+    /// Same list and order as WATCHLIST in backend/app/config.py.
+    nonisolated static let tickers = ["SPY", "NVDA", "AAPL", "AMZN", "SPCX", "MSFT", "AMD", "META", "ORCL", "NFLX",
+                          "QQQ", "IWM", "MU", "TSLA"]
 
     static let defaultBase = "http://localhost:8000/api/v1"
     static let baseKey = "apiBaseURL"

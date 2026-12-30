@@ -14,7 +14,7 @@ final class DecodingTests: XCTestCase {
     }
 
     func testHealth() throws { XCTAssertFalse(try decode(HealthResponse.self, "health").watchlist.isEmpty) }
-    func testWatchlist() throws { XCTAssertEqual(try decode(WatchlistResponse.self, "watchlist").items.count, 10) }
+    func testWatchlist() throws { XCTAssertEqual(try decode(WatchlistResponse.self, "watchlist").items.map(\.ticker), APIClient.tickers) }
     func testOverview() throws { XCTAssertGreaterThan(try decode(OverviewResponse.self, "overview").quote.price, 0) }
     func testHistory() throws { XCTAssertFalse(try decode(HistoryResponse.self, "history").bars.isEmpty) }
     func testExpirations() throws { XCTAssertFalse(try decode(ExpirationsResponse.self, "expirations").expirations.isEmpty) }
@@ -28,13 +28,13 @@ final class DecodingTests: XCTestCase {
     func testUnusual() throws { _ = try decode(UnusualFeedResponse.self, "unusual") }
     func testCallPut() throws {
         let r = try decode(CallPutResponse.self, "callput")
-        XCTAssertEqual(r.tickers.count, 10)
+        XCTAssertEqual(r.tickers.count, APIClient.tickers.count)
         XCTAssertTrue(r.popularCalls.allSatisfy { $0.type == .call })
         XCTAssertTrue(r.popularPuts.allSatisfy { $0.type == .put })
     }
     func testSignals() throws {
         let r = try decode(SignalsResponse.self, "signals")
-        XCTAssertEqual(r.tickers.count, 10)
+        XCTAssertEqual(r.tickers.count, APIClient.tickers.count)
         for t in r.tickers { XCTAssertEqual((t.callPct ?? 0) + (t.putPct ?? 0), 100) }
         XCTAssertFalse(r.record.byLean.isEmpty)
     }
